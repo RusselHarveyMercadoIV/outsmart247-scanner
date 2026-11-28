@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val last = container.settings.current().lastSyncedAt
             if (System.currentTimeMillis() - last > SyncScheduler.STALE_MS) container.sync.syncSoon()
+            container.updater.check()
         }
     }
 }

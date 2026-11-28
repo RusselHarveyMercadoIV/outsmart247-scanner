@@ -24,13 +24,19 @@ android {
         applicationId = "com.outsmart247.scanner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Each GitHub build gets a higher version (its run number), which is what the in-app updater compares.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "0.1.$build"
 
         // Sheet connection baked in at build time, never stored in the code.
         // On GitHub these come from the repo's Actions secrets; locally from env vars or local.properties.
         buildConfigField("String", "SHEET_WEB_APP_URL", "\"${secret("SHEET_WEB_APP_URL")}\"")
         buildConfigField("String", "SHEET_API_KEY", "\"${secret("SHEET_API_KEY")}\"")
+
+        // In-app updates: latest GitHub release of this (private) repo, read with a read-only token.
+        buildConfigField("String", "UPDATE_REPO", "\"RusselHarveyMercadoIV/outsmart247-scanner\"")
+        buildConfigField("String", "UPDATE_TOKEN", "\"${secret("UPDATE_TOKEN")}\"")
     }
 
     // Fixed debug key (committed) so every GitHub build installs as an update over the previous one

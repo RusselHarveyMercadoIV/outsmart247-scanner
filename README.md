@@ -22,6 +22,24 @@ Every push runs [`.github/workflows/build.yml`](.github/workflows/build.yml):
 3. Install it (allow "install unknown apps" for your file manager the first time).
    Newer builds install over the old one and keep the app's data.
 
+## In-app updates
+
+Every push to `main` publishes a GitHub **release** with the APK. When a phone runs an older build, the home
+screen shows **Update available → Update**; one tap downloads it and Android asks to confirm the update
+(the very first time it also asks to "Allow from this source"). App data and unsent sales are kept.
+
+The repo is private, so the app needs a **read-only** token to see releases. One-time setup:
+
+1. github.com → your avatar → **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token**
+   - Repository access: **Only select repositories** → `outsmart247-scanner`
+   - Permissions → Repository → **Contents: Read-only** (nothing else)
+   - Expiration: the longest allowed (you'll need to renew it when it expires)
+2. Repo → **Settings → Secrets and variables → Actions → New repository secret**: `UPDATE_TOKEN` = the token.
+3. Install one APK built after that (from the Actions page). From then on, updates come through the app.
+
+The token can only read this repo (code and releases); it is inside the APK, so keep the APK private.
+
 ## Develop
 
 ```sh

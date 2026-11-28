@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +41,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.outsmart247.scanner.AppContainer
+import com.outsmart247.scanner.BuildConfig
+import com.outsmart247.scanner.data.UpdateState
 import com.outsmart247.scanner.data.remote.ApiException
 import com.outsmart247.scanner.data.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,6 +146,25 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 OutlinedButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide key" else "Show key") }
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text("App version", style = MaterialTheme.typography.titleMedium)
+            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+            if (container.updater.isEnabled) {
+                val update by container.updater.state.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
+                OutlinedButton(onClick = { scope.launch { container.updater.check(force = true) } }) {
+                    Text("Check for updates")
+                }
+                Text(
+                    when (val u = update) {
+                        is UpdateState.UpToDate -> "Up to date."
+                        is UpdateState.Failed -> u.message
+                        else -> "An update is available — see the home screen."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }

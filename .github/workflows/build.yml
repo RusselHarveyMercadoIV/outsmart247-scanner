@@ -19,6 +19,9 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest # has the Android SDK preinstalled
+    needs: backend
+    permissions:
+      contents: write # to publish releases (the in-app updater reads the latest one)
     defaults:
       run:
         working-directory: android
@@ -39,8 +42,19 @@ jobs:
           # Repo → Settings → Secrets and variables → Actions. Optional: without them the app asks in Settings.
           SHEET_WEB_APP_URL: ${{ secrets.SHEET_WEB_APP_URL }}
           SHEET_API_KEY: ${{ secrets.SHEET_API_KEY }}
+          # Read-only token the app uses to check for and download updates (see README → In-app updates).
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: outsmart247-scanner-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      # Every push to main becomes a release; phones running an older build show "Update available".
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 0.1.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk

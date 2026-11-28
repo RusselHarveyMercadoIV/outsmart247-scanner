@@ -148,6 +148,9 @@ fun HomeScreen(container: AppContainer, onNavigate: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(2) }) {
+                UpdateBanner(container.updater)
+            }
+            item(span = { GridItemSpan(2) }) {
                 StatusCard(state, onSync = vm::sync, onSetup = { onNavigate(Routes.SETTINGS) })
             }
             items(tiles) { tile ->
