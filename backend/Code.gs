@@ -54,11 +54,27 @@ function setup() {
   }
 }
 
+/**
+ * Run from the editor to see what THIS project is configured with. If the web app URL logged here differs
+ * from the one the app/browser uses, you're editing a different Apps Script project than the deployed one.
+ */
+function showConfig() {
+  var props = PropertiesService.getScriptProperties().getProperties();
+  Logger.log('Script properties in this project: ' + JSON.stringify(Object.keys(props)));
+  Logger.log('API_KEY = [' + (props.API_KEY || '(missing)') + ']  (brackets show any spaces)');
+  Logger.log('SHEET_ID = [' + (props.SHEET_ID || '(missing)') + ']');
+  Logger.log('This project\'s web app URL: ' + (ScriptApp.getService().getUrl() || '(not deployed)'));
+}
+
 function handle_(req) {
   try {
     var key = str_(PropertiesService.getScriptProperties().getProperty('API_KEY'));
     if (!key || str_(req.key) !== key) {
-      return json_({ ok: false, error: 'UNAUTHORIZED', message: 'Wrong or missing API key.' });
+      // Lengths only (never the key itself) to help spot copy/paste problems.
+      return json_({
+        ok: false, error: 'UNAUTHORIZED', message: 'Wrong or missing API key.',
+        keySetInScript: !!key, scriptKeyLength: key.length, receivedKeyLength: str_(req.key).length
+      });
     }
     switch (req.action) {
       case 'ping': return json_(ping_());
