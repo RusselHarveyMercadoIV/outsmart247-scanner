@@ -1,0 +1,118 @@
+package com.outsmart247.scanner.data
+
+import com.outsmart247.scanner.data.local.AppDatabase
+import com.outsmart247.scanner.data.local.BarcodeEntity
+import com.outsmart247.scanner.data.local.OutboxEntity
+import com.outsmart247.scanner.data.local.ProductEntity
+import com.outsmart247.scanner.data.remote.ApiException
+import com.outsmart247.scanner.data.remote.GcashRequest
+import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
+import com.outsmart247.scanner.data.remote.LinkBarcodeResult
+import com.outsmart247.scanner.data.remote.ProductDto
+import com.outsmart247.scanner.data.remote.SaleRequest
+import com.outsmart247.scanner.data.remote.SheetApi
+import com.outsmart247.scanner.data.settings.SettingsStore
+import com.outsmart247.scanner.domain.normalizeBarcode
+import com.outsmart247.scanner.domain.searchKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.jsonObject
+
+fun ProductDto.toEntity(): ProductEntity {
+    val id = "$category#$row"
+    return ProductEntity(
+        id = id, category = category, row = row, product = product, brand = brand, size = size,
+        qty = qty, price = price, notes = notes,
+        barcodes = barcodes.joinToString(", "),
+        searchKey = searchKey("$product $brand $size $category"),
+    )
+}
+
+class ProductRepository(
+    private val api: SheetApi,
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+) {
+    private val dao = db.products()
+
+    val count: Flow<Int> = dao.count()
+
+    /** Downloads every product from the sheet and replaces the local cache. Returns the product count. */
+    suspend fun sync(): Int {
+        val result = api.products(settings.current().endpoint)
+        val entities = result.products.map { it.toEntity() }
+        val barcodes = result.products.flatMap { p ->
+            p.barcodes.map(::normalizeBarcode).filter { it.isNotEmpty() }.map { BarcodeEntity(it, "${p.category}#${p.row}") }
+        }
+        dao.replaceAll(entities, barcodes)
+        settings.setLastSynced(System.currentTimeMillis())
+        return entities.size
+    }
+
+    /** All products with this barcode (usually one; several when e.g. pack and per-piece share it). */
+    suspend fun findByBarcode(raw: String): List<ProductEntity> = dao.byBarcode(normalizeBarcode(raw))
+
+    fun search(query: String): Flow<List<ProductEntity>> = dao.search(searchKey(query))
+
+    /**
+     * Links [rawBarcode] to [product] in the sheet, then updates the local cache.
+     * Throws [ApiException] with code BARCODE_IN_USE when another product has it (unless [force]).
+     */
+    suspend fun linkBarcode(product: ProductEntity, rawBarcode: String, force: Boolean = false): LinkBarcodeResult {
+        val barcode = normalizeBarcode(rawBarcode)
+        val result = api.linkBarcode(
+            settings.current().endpoint,
+            LinkBarcodeRequest(product.category, product.row, product.product, product.brand, product.size, barcode, force),
+        )
+        dao.insertBarcodes(listOf(BarcodeEntity(barcode, product.id)))
+        dao.setBarcodesText(product.id, result.barcodes.joinToString(", "))
+        return result
+    }
+}
+
+/**
+ * Sales and GCash writes are saved locally first, then sent. If the phone is offline they stay queued and
+ * are retried; the backend ignores IDs it has already written, so retries never create duplicate rows.
+ */
+class OutboxRepository(
+    private val api: SheetApi,
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+) {
+    private val dao = db.outbox()
+    private val flushLock = Mutex()
+
+    val pendingCount: Flow<Int> = dao.pendingCount()
+    val failed: Flow<List<OutboxEntity>> = dao.failed()
+
+    suspend fun enqueueSale(req: SaleRequest) =
+        dao.insert(OutboxEntity(req.saleId, "recordSale", api.json.encodeToString(req), System.currentTimeMillis()))
+
+    suspend fun enqueueGcash(req: GcashRequest) =
+        dao.insert(OutboxEntity(req.txnId, "recordGcash", api.json.encodeToString(req), System.currentTimeMillis()))
+
+    data class FlushResult(val sent: Int, val remaining: Int, val error: String?)
+
+    /** Sends queued writes oldest-first. Stops at the first temporary failure (e.g. no internet). */
+    suspend fun flush(): FlushResult = flushLock.withLock {
+        val endpoint = settings.current().endpoint
+        val items = dao.pending()
+        var sent = 0
+        for (item in items) {
+            try {
+                api.send(endpoint, item.action, api.json.parseToJsonElement(item.payload).jsonObject)
+                dao.delete(item.id)
+                sent++
+            } catch (e: ApiException) {
+                dao.markError(item.id, "${e.code}: ${e.message}", failed = e.isPermanent)
+                if (!e.isPermanent) return FlushResult(sent, items.size - sent, e.message)
+            } catch (e: Exception) {
+                dao.markError(item.id, e.message ?: e.javaClass.simpleName, failed = false)
+                return FlushResult(sent, items.size - sent, e.message ?: "Network error")
+            }
+        }
+        FlushResult(sent, 0, null)
+    }
+}

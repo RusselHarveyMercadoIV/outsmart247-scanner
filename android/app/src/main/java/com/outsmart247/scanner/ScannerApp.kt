@@ -1,0 +1,27 @@
+package com.outsmart247.scanner
+
+import android.app.Application
+import com.outsmart247.scanner.data.OutboxRepository
+import com.outsmart247.scanner.data.ProductRepository
+import com.outsmart247.scanner.data.local.AppDatabase
+import com.outsmart247.scanner.data.remote.SheetApi
+import com.outsmart247.scanner.data.settings.SettingsStore
+
+/** Simple manual dependency container. */
+class AppContainer(app: Application) {
+    val settings = SettingsStore(app)
+    val api = SheetApi()
+    val db = AppDatabase.create(app)
+    val products = ProductRepository(api, db, settings)
+    val outbox = OutboxRepository(api, db, settings)
+}
+
+class ScannerApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}

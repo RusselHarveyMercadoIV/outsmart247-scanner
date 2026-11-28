@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- simple barcode mark -->
+    <path android:fillColor="#FFFFFF" android:pathData="M34,38h4v32h-4z M41,38h2v32h-2z M46,38h5v32h-5z M54,38h2v32h-2z M59,38h3v32h-3z M65,38h2v32h-2z M70,38h4v32h-4z"/>
+</vector>

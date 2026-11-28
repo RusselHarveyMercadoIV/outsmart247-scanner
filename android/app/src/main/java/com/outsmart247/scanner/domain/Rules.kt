@@ -1,0 +1,102 @@
+package com.outsmart247.scanner.domain
+
+import kotlin.math.ceil
+import kotlin.random.Random
+
+/** Value written to the sheet's Device column for rows created by this app. */
+const val DEVICE = "Scanner"
+
+/**
+ * IDs in the existing sheet format: prefix + base36(epoch ms, uppercase) + 3 random chars,
+ * e.g. `SMWN0C4GWRR2` (sale) or `GMX07HXV6FID` (GCash).
+ */
+object Ids {
+    private const val ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+    fun sale(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("S", nowMs, random)
+    fun gcash(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("G", nowMs, random)
+
+    private fun make(prefix: String, nowMs: Long, random: Random): String {
+        val suffix = (1..3).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+        return prefix + nowMs.toString(36).uppercase() + suffix
+    }
+}
+
+/** Barcode as stored/compared: alphanumerics only, uppercase (matches the backend). */
+fun normalizeBarcode(raw: String): String = raw.filter { it.isLetterOrDigit() }.uppercase()
+
+/** Search key: lowercase alphanumerics only, so "vcut" matches "V-Cut" (like the sheet's Search tab). */
+fun searchKey(text: String): String = text.lowercase().filter { it.isLetterOrDigit() }
+
+// ---------------------------------------------------------------------------------------------
+// GCash
+// ---------------------------------------------------------------------------------------------
+
+enum class GcashType(val label: String) { CASH_IN("Cash-in"), CASH_OUT("Cash-out") }
+
+enum class FeePaid(val label: String) {
+    CASH_ON_TOP("Cash, on top"),
+    DEDUCTED("Deducted"),
+    VIA_GCASH_ON_TOP("Via GCash, on top");
+
+    companion object {
+        fun optionsFor(type: GcashType): List<FeePaid> = when (type) {
+            GcashType.CASH_IN -> listOf(CASH_ON_TOP)
+            GcashType.CASH_OUT -> listOf(DEDUCTED, VIA_GCASH_ON_TOP)
+        }
+    }
+}
+
+data class GcashFlows(val drawer: Double, val wallet: Double)
+
+object Gcash {
+    /** ₱5 for every ₱500 or part of it. */
+    fun suggestedFee(amount: Double): Double = if (amount <= 0) 0.0 else ceil(amount / 500.0) * 5.0
+
+    /** Cash drawer / GCash wallet movement; mirrors `gcashFlows` in backend/Code.gs. */
+    fun flows(type: GcashType, feePaid: FeePaid, amount: Double, fee: Double): GcashFlows = when {
+        type == GcashType.CASH_IN && feePaid == FeePaid.CASH_ON_TOP -> GcashFlows(amount + fee, -amount)
+        type == GcashType.CASH_OUT && feePaid == FeePaid.DEDUCTED -> GcashFlows(-(amount - fee), amount)
+        type == GcashType.CASH_OUT && feePaid == FeePaid.VIA_GCASH_ON_TOP -> GcashFlows(-amount, amount + fee)
+        else -> throw IllegalArgumentException("Unsupported: ${type.label} / ${feePaid.label}")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Print / photocopy services
+// ---------------------------------------------------------------------------------------------
+
+enum class ServiceType(val label: String, val defaultPrice: Double) {
+    PRINT_BW("Print B&W", 5.0),
+    PRINT_COLOR("Print Color", 10.0),
+    PHOTOCOPY_BW("Photocopy B&W", 3.0),
+    PHOTOCOPY_COLOR("Photocopy Color", 5.0),
+}
+
+enum class PaperSize(val label: String) { SHORT("Short"), LONG("Long") }
+
+data class ServicePrices(
+    val base: Map<ServiceType, Double> = ServiceType.entries.associateWith { it.defaultPrice },
+    val longSurcharge: Double = 2.0,
+) {
+    fun perPage(type: ServiceType, size: PaperSize): Double =
+        (base[type] ?: type.defaultPrice) + if (size == PaperSize.LONG) longSurcharge else 0.0
+}
+
+/** How a service appears on the Sales tab: `Print B&W | Service | Long, per page`. */
+data class ServiceLine(val product: String, val brand: String, val size: String)
+
+fun serviceLine(type: ServiceType, size: PaperSize) =
+    ServiceLine(product = type.label, brand = "Service", size = "${size.label}, per page")
+
+// ---------------------------------------------------------------------------------------------
+// Money
+// ---------------------------------------------------------------------------------------------
+
+fun peso(amount: Double?): String {
+    if (amount == null) return "—"
+    val whole = amount == Math.rint(amount)
+    val abs = kotlin.math.abs(amount)
+    val body = if (whole) "%,.0f".format(abs) else "%,.2f".format(abs)
+    return (if (amount < 0) "−₱" else "₱") + body
+}

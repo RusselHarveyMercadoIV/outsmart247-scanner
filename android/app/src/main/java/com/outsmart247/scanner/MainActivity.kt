@@ -1,0 +1,43 @@
+package com.outsmart247.scanner
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.outsmart247.scanner.ui.home.HomeScreen
+import com.outsmart247.scanner.ui.search.SearchScreen
+import com.outsmart247.scanner.ui.settings.SettingsScreen
+import com.outsmart247.scanner.ui.theme.ScannerTheme
+
+object Routes {
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val SETTINGS = "settings"
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = (application as ScannerApp).container
+        setContent {
+            ScannerTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) {
+                        HomeScreen(container, onNavigate = { nav.navigate(it) })
+                    }
+                    composable(Routes.SEARCH) {
+                        SearchScreen(container, onBack = { nav.popBackStack() })
+                    }
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(container, onBack = { nav.popBackStack() })
+                    }
+                }
+            }
+        }
+    }
+}
