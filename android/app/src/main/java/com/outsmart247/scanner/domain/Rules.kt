@@ -25,6 +25,21 @@ object Ids {
 /** Barcode as stored/compared: alphanumerics only, uppercase (matches the backend). */
 fun normalizeBarcode(raw: String): String = raw.filter { it.isLetterOrDigit() }.uppercase()
 
+/**
+ * Codes to try when looking up a scan: UPC-A (12 digits) and EAN-13 (13 digits) are the same barcode with or
+ * without a leading 0, and the sheet may have either form.
+ */
+fun barcodeVariants(raw: String): List<String> {
+    val code = normalizeBarcode(raw)
+    if (code.isEmpty()) return emptyList()
+    val out = linkedSetOf(code)
+    if (code.all(Char::isDigit)) {
+        if (code.length == 12) out += "0$code"
+        if (code.length == 13 && code.startsWith("0")) out += code.substring(1)
+    }
+    return out.toList()
+}
+
 /** Search key: lowercase alphanumerics only, so "vcut" matches "V-Cut" (like the sheet's Search tab). */
 fun searchKey(text: String): String = text.lowercase().filter { it.isLetterOrDigit() }
 

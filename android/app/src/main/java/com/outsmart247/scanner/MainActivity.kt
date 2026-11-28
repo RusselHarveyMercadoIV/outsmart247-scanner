@@ -10,13 +10,13 @@ import kotlinx.coroutines.launch
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.outsmart247.scanner.ui.home.HomeScreen
+import com.outsmart247.scanner.ui.scan.ScanScreen
 import com.outsmart247.scanner.ui.search.SearchScreen
 import com.outsmart247.scanner.ui.settings.SettingsScreen
 import com.outsmart247.scanner.ui.theme.ScannerTheme
 
 object Routes {
-    const val HOME = "home"
+    const val SCAN = "scan"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
 }
@@ -29,9 +29,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             ScannerTheme {
                 val nav = rememberNavController()
-                NavHost(navController = nav, startDestination = Routes.HOME) {
-                    composable(Routes.HOME) {
-                        HomeScreen(container, onNavigate = { nav.navigate(it) })
+                NavHost(navController = nav, startDestination = Routes.SCAN) {
+                    composable(Routes.SCAN) {
+                        ScanScreen(container, onNavigate = { nav.navigate(it) { launchSingleTop = true } })
                     }
                     composable(Routes.SEARCH) {
                         SearchScreen(container, onBack = { nav.popBackStack() })

@@ -129,6 +129,14 @@ class SheetApi(private val client: OkHttpClient = defaultClient()) {
                 .build()
             val text = client.newCall(request).execute().use { resp ->
                 val s = resp.body?.string().orEmpty()
+                when (resp.code) {
+                    401, 403 -> throw ApiException(
+                        "ACCESS_DENIED",
+                        "Google refused the connection (HTTP ${resp.code}). In Apps Script: Deploy → Manage deployments → " +
+                            "edit → Who has access: Anyone → Version: New version → Deploy.",
+                    )
+                    404 -> throw ApiException("NOT_FOUND_URL", "Web app URL not found (HTTP 404). It must end in /exec.")
+                }
                 if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
                 s
             }

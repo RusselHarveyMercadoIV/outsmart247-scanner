@@ -59,4 +59,11 @@ class RulesTest {
         assertEquals("−₱500", peso(-500.0))
         assertEquals("₱7.64", peso(7.64))
     }
+
+    @Test fun `upc and ean variants`() {
+        assertEquals(listOf("731126102087", "0731126102087"), barcodeVariants("731126102087"))
+        assertEquals(listOf("0731126102087", "731126102087"), barcodeVariants("0731126102087"))
+        assertEquals(listOf("4800016022265"), barcodeVariants("4800016022265"))
+        assertEquals(listOf("3311173"), barcodeVariants("3311173"))
+    }
 }

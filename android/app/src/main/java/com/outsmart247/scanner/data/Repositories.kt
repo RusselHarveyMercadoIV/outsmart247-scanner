@@ -12,6 +12,7 @@ import com.outsmart247.scanner.data.remote.ProductDto
 import com.outsmart247.scanner.data.remote.SaleRequest
 import com.outsmart247.scanner.data.remote.SheetApi
 import com.outsmart247.scanner.data.settings.SettingsStore
+import com.outsmart247.scanner.domain.barcodeVariants
 import com.outsmart247.scanner.domain.normalizeBarcode
 import com.outsmart247.scanner.domain.searchKey
 import kotlinx.coroutines.flow.Flow
@@ -52,7 +53,8 @@ class ProductRepository(
     }
 
     /** All products with this barcode (usually one; several when e.g. pack and per-piece share it). */
-    suspend fun findByBarcode(raw: String): List<ProductEntity> = dao.byBarcode(normalizeBarcode(raw))
+    suspend fun findByBarcode(raw: String): List<ProductEntity> =
+        barcodeVariants(raw).firstNotNullOfOrNull { code -> dao.byBarcode(code).takeIf { it.isNotEmpty() } }.orEmpty()
 
     fun search(query: String): Flow<List<ProductEntity>> = dao.search(searchKey(query))
 
