@@ -63,7 +63,11 @@ function showConfig() {
   Logger.log('Script properties in this project: ' + JSON.stringify(Object.keys(props)));
   Logger.log('API_KEY = [' + (props.API_KEY || '(missing)') + ']  (brackets show any spaces)');
   Logger.log('SHEET_ID = [' + (props.SHEET_ID || '(missing)') + ']');
-  Logger.log('This project\'s web app URL: ' + (ScriptApp.getService().getUrl() || '(not deployed)'));
+  try {
+    Logger.log('This project\'s web app URL: ' + (ScriptApp.getService().getUrl() || '(not deployed)'));
+  } catch (err) {
+    Logger.log('(Could not read the web app URL: ' + err + ')');
+  }
 }
 
 function handle_(req) {
