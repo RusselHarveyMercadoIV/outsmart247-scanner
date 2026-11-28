@@ -56,8 +56,8 @@ function setup() {
 
 function handle_(req) {
   try {
-    var key = PropertiesService.getScriptProperties().getProperty('API_KEY');
-    if (!key || req.key !== key) {
+    var key = str_(PropertiesService.getScriptProperties().getProperty('API_KEY'));
+    if (!key || str_(req.key) !== key) {
       return json_({ ok: false, error: 'UNAUTHORIZED', message: 'Wrong or missing API key.' });
     }
     switch (req.action) {
