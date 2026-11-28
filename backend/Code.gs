@@ -42,12 +42,16 @@ function setup() {
   if (!props.getProperty('API_KEY')) {
     props.setProperty('API_KEY', Utilities.getUuid().replace(/-/g, ''));
   }
-  if (!props.getProperty('SHEET_ID')) {
-    Logger.log('Set the SHEET_ID script property (Project Settings → Script properties).');
-  } else {
-    Logger.log('Sheet: ' + SpreadsheetApp.openById(props.getProperty('SHEET_ID')).getName());
-  }
   Logger.log('API key: ' + props.getProperty('API_KEY'));
+  if (!props.getProperty('SHEET_ID')) {
+    Logger.log('Now set the SHEET_ID script property (Project Settings → Script properties).');
+    return;
+  }
+  try {
+    Logger.log('Sheet OK: ' + SpreadsheetApp.openById(props.getProperty('SHEET_ID')).getName());
+  } catch (err) {
+    Logger.log('Could not open the sheet — check SHEET_ID: ' + err);
+  }
 }
 
 function handle_(req) {
