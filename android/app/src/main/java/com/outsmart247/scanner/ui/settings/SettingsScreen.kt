@@ -40,7 +40,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.remote.ApiException
-import com.outsmart247.scanner.data.remote.Endpoint
+import com.outsmart247.scanner.data.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -50,13 +50,17 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     suspend fun load() = c.settings.current()
 
-    /** Saves the connection, checks it with a ping, and downloads products on success. */
+    /**
+     * Saves the fields (blank = use the connection built into the app), checks the connection with a ping,
+     * and downloads products on success.
+     */
     fun saveAndTest(url: String, key: String) {
         viewModelScope.launch {
             busy.value = true
             status.value = "Connecting…"
+            val endpoint = AppSettings(webAppUrl = url.trim(), apiKey = key.trim()).endpoint
             try {
-                val ping = c.api.ping(Endpoint(url.trim(), key.trim()))
+                val ping = c.api.ping(endpoint)
                 c.settings.saveConnection(url, key)
                 status.value = "Connected to \"${ping.sheetTitle}\". Downloading products…"
                 val n = c.products.sync()
@@ -109,7 +113,11 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
         ) {
             Text("Google Sheet connection", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Paste the Web app URL and API key from the Apps Script setup (see backend/README.md).",
+                if (AppSettings.hasBuiltInConnection)
+                    "This app comes with the store's connection built in. Leave both fields empty to use it, " +
+                        "or fill them in to connect to a different web app."
+                else
+                    "Paste the Web app URL and API key from the Apps Script setup (see backend/README.md).",
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(
@@ -128,8 +136,8 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.saveAndTest(url, key) }, enabled = !busy && url.isNotBlank() && key.isNotBlank()) {
-                    Text("Save & test connection")
+                Button(onClick = { vm.saveAndTest(url, key) }, enabled = !busy && (AppSettings.hasBuiltInConnection || (url.isNotBlank() && key.isNotBlank()))) {
+                    Text(if (url.isBlank() && key.isBlank()) "Test connection" else "Save & test connection")
                 }
                 OutlinedButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide key" else "Show key") }
             }

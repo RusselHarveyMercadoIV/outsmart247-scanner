@@ -35,6 +35,10 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+        env:
+          # Repo → Settings → Secrets and variables → Actions. Optional: without them the app asks in Settings.
+          SHEET_WEB_APP_URL: ${{ secrets.SHEET_WEB_APP_URL }}
+          SHEET_API_KEY: ${{ secrets.SHEET_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: outsmart247-scanner-apk

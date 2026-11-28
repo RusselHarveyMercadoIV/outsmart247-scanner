@@ -15,9 +15,19 @@ from anything the other app uses, so it can't interfere with it.
    - Execute as: **Me**
    - Who has access: **Anyone**
    - Click **Deploy** and copy the **Web app URL** (ends in `/exec`).
-7. In the Android app, open **Settings** and paste the Web app URL and API key, then tap **Test connection**.
+7. Put the connection into GitHub so every APK comes ready to use (one time):
+   repo on github.com → **Settings → Secrets and variables → Actions → New repository secret**
+   - `SHEET_WEB_APP_URL` = the Web app URL
+   - `SHEET_API_KEY` = the API key
 
-Keep the API key private: anyone with the URL **and** key can add rows to your sheet.
+   Then re-run the latest **Build** under **Actions** (or push anything) and install the new APK.
+   It connects on first launch, with no typing on the phone.
+
+   (Alternative without secrets: paste both values in the app's **Settings** screen once; the phone
+   remembers them across updates.)
+
+Keep the API key private: anyone with the URL **and** key can add rows to your sheet. It is never in the
+code, but it is inside APKs built with the secrets, so don't post the APK publicly.
 
 ## Updating the script later
 
