@@ -187,7 +187,7 @@ private fun StatusCard(state: HomeState, onSync: () -> Unit, onSetup: () -> Unit
             Text("${state.productCount} products on this phone", style = MaterialTheme.typography.titleMedium)
             val last = if (state.lastSyncedAt == 0L) "never" else
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.lastSyncedAt))
-            Text("Last sync: $last", style = MaterialTheme.typography.bodyMedium)
+            Text("Last sync: $last · auto-syncs every 15 min", style = MaterialTheme.typography.bodyMedium)
             if (state.pendingUploads > 0) {
                 Text(
                     "${state.pendingUploads} sale(s) waiting to upload",

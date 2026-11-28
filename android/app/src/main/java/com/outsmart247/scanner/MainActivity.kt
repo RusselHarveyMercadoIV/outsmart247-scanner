@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
+import com.outsmart247.scanner.data.SyncScheduler
+import kotlinx.coroutines.launch
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -38,6 +41,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Opening (or returning to) the app refreshes from the sheet if the last sync is a few minutes old. */
+    override fun onStart() {
+        super.onStart()
+        val container = (application as ScannerApp).container
+        lifecycleScope.launch {
+            val last = container.settings.current().lastSyncedAt
+            if (System.currentTimeMillis() - last > SyncScheduler.STALE_MS) container.sync.syncSoon()
         }
     }
 }

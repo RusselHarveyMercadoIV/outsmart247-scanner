@@ -3,6 +3,7 @@ package com.outsmart247.scanner
 import android.app.Application
 import com.outsmart247.scanner.data.OutboxRepository
 import com.outsmart247.scanner.data.ProductRepository
+import com.outsmart247.scanner.data.SyncScheduler
 import com.outsmart247.scanner.data.local.AppDatabase
 import com.outsmart247.scanner.data.remote.SheetApi
 import com.outsmart247.scanner.data.settings.SettingsStore
@@ -13,7 +14,8 @@ class AppContainer(app: Application) {
     val api = SheetApi()
     val db = AppDatabase.create(app)
     val products = ProductRepository(api, db, settings)
-    val outbox = OutboxRepository(api, db, settings)
+    val sync = SyncScheduler(app)
+    val outbox = OutboxRepository(api, db, settings, onEnqueued = sync::uploadSoon)
 }
 
 class ScannerApp : Application() {
@@ -23,5 +25,6 @@ class ScannerApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.sync.schedulePeriodic()
     }
 }

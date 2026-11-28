@@ -43,6 +43,8 @@ barcode linking, manual search, print/photocopy services and GCash logging.
   Writes take a script lock; `recordSale`/`recordGcash` are idempotent by ID (safe to retry).
 - **Android** (`android/`): Kotlin, Jetpack Compose, Room (product cache + outbox of pending writes),
   DataStore (settings), OkHttp + kotlinx.serialization, CameraX + ML Kit barcode scanning.
+- **Auto-sync** (WorkManager): every 15 min with internet, on app open if last sync > 2 min old, and an
+  upload right after each sale/GCash entry (retried automatically when internet returns). "Sync now" is optional.
 
 ## Phases
 

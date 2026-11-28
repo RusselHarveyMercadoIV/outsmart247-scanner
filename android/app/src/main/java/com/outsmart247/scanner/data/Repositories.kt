@@ -80,6 +80,8 @@ class OutboxRepository(
     private val api: SheetApi,
     private val db: AppDatabase,
     private val settings: SettingsStore,
+    /** called after something is queued, to trigger an upload */
+    private val onEnqueued: () -> Unit = {},
 ) {
     private val dao = db.outbox()
     private val flushLock = Mutex()
@@ -87,11 +89,15 @@ class OutboxRepository(
     val pendingCount: Flow<Int> = dao.pendingCount()
     val failed: Flow<List<OutboxEntity>> = dao.failed()
 
-    suspend fun enqueueSale(req: SaleRequest) =
+    suspend fun enqueueSale(req: SaleRequest) {
         dao.insert(OutboxEntity(req.saleId, "recordSale", api.json.encodeToString(req), System.currentTimeMillis()))
+        onEnqueued()
+    }
 
-    suspend fun enqueueGcash(req: GcashRequest) =
+    suspend fun enqueueGcash(req: GcashRequest) {
         dao.insert(OutboxEntity(req.txnId, "recordGcash", api.json.encodeToString(req), System.currentTimeMillis()))
+        onEnqueued()
+    }
 
     data class FlushResult(val sent: Int, val remaining: Int, val error: String?)
 
