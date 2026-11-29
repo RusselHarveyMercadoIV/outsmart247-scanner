@@ -1,5 +1,16 @@
 package com.outsmart247.scanner.ui.checkout
 
+import com.outsmart247.scanner.ui.common.Segments
+import com.outsmart247.scanner.ui.common.BottomBar
+import com.outsmart247.scanner.ui.common.BigButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,14 +35,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -111,7 +122,7 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                     beeper.notFound()
                     scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
-                        val r = snackbar.showSnackbar("$code isn't in the sheet", actionLabel = "Link", withDismissAction = true)
+                        val r = snackbar.showSnackbar("$code isn't in the sheet", actionLabel = "Link", withDismissAction = true, duration = SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) onNavigate(Routes.link(barcode = code))
                     }
                 }
@@ -131,43 +142,73 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                 actions = { if (cart.lines.isNotEmpty()) TextButton(onClick = { clearing = true }) { Text("Clear") } },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 96.dp)) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(150.dp).clip(MaterialTheme.shapes.large)
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
                 if (hasCamera) CameraScanner(onBarcode = { scans.tryEmit(it) }, modifier = Modifier.fillMaxSize())
                 else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
             }
-            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onNavigate(Routes.PICK) }, modifier = Modifier.weight(1f)) { Text("Search") }
-                OutlinedButton(onClick = { services = true }, modifier = Modifier.weight(1f)) { Text("Print / copy") }
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val m = Modifier.weight(1f).heightIn(min = 48.dp)
+                FilledTonalButton(onClick = { onNavigate(Routes.PICK) }, modifier = m, shape = MaterialTheme.shapes.medium) { Text("Search") }
+                FilledTonalButton(onClick = { services = true }, modifier = m, shape = MaterialTheme.shapes.medium) { Text("Print / copy") }
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 if (cart.lines.isEmpty()) item {
-                    Text("Scan a product to start a sale.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("No items yet", style = MaterialTheme.typography.headlineSmall)
+                        Text("Scan a product, search for it, or add print pages.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 items(cart.lines) { line ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(line.product, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                listOf(line.brand, line.size, peso(line.price)).filter { it.isNotBlank() }.joinToString(" · "),
+                                listOf(line.size.ifBlank { line.brand }, "${peso(line.price)} each").filter { it.isNotBlank() }.joinToString(", "),
                                 style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(peso(line.total), fontWeight = FontWeight.Bold)
                         }
-                        TextButton(onClick = { store.setQty(line, line.qty - 1) }) { Text("−") }
-                        TextButton(onClick = { editing = line }) { Text("${line.qty}", style = MaterialTheme.typography.titleMedium) }
-                        TextButton(onClick = { store.setQty(line, line.qty + 1) }) { Text("+") }
+                        Row(
+                            Modifier.padding(start = 8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = { store.setQty(line, line.qty - 1) }) {
+                                Icon(Icons.Filled.Remove, contentDescription = "One less ${line.product}")
+                            }
+                            Text(
+                                "${line.qty}",
+                                Modifier.clickable(onClickLabel = "Change quantity") { editing = line }.widthIn(min = 28.dp).padding(vertical = 12.dp),
+                                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                            )
+                            IconButton(onClick = { store.setQty(line, line.qty + 1) }) {
+                                Icon(Icons.Filled.Add, contentDescription = "One more ${line.product}")
+                            }
+                        }
+                        Text(
+                            peso(line.total), Modifier.widthIn(min = 76.dp).padding(start = 8.dp),
+                            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End,
+                        )
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
-            Button(
-                onClick = { paying = true },
-                enabled = cart.lines.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(min = 56.dp),
-            ) { Text("Pay ${peso(cart.total)}", style = MaterialTheme.typography.titleLarge) }
+            BottomBar {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        val n = cart.lines.sumOf { it.qty }
+                        Text(if (n == 1) "1 item" else "$n items", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(peso(cart.total), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                    }
+                    BigButton("Take payment", onClick = { paying = true }, enabled = cart.lines.isNotEmpty())
+                }
+            }
         }
     }
 
@@ -292,21 +333,27 @@ private fun ServiceDialog(onDismiss: () -> Unit, onAdd: (CartLine) -> Unit) {
     var size by remember { mutableStateOf(PaperSize.SHORT) }
     var pagesText by remember { mutableStateOf("1") }
     val pages = pagesText.toIntOrNull()?.takeIf { it in 1..Cart.MAX_QTY }
+    val copying = type == ServiceType.PHOTOCOPY_BW || type == ServiceType.PHOTOCOPY_COLOR
+    val color = type == ServiceType.PRINT_COLOR || type == ServiceType.PHOTOCOPY_COLOR
+    fun service(copy: Boolean, inColor: Boolean) = when {
+        copy -> if (inColor) ServiceType.PHOTOCOPY_COLOR else ServiceType.PHOTOCOPY_BW
+        else -> if (inColor) ServiceType.PRINT_COLOR else ServiceType.PRINT_BW
+    }
     val price = ServicePrices().perPage(type, size)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Print / photocopy") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ServiceType.entries.forEach { t -> FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) }) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperSize.entries.forEach { s -> FilterChip(selected = s == size, onClick = { size = s }, label = { Text(s.label) }) }
-                }
+                Segments(listOf(false, true), copying, { if (it) "Photocopy" else "Print" }, { type = service(it, color) })
+                Segments(listOf(false, true), color, { if (it) "Color" else "B&W" }, { type = service(copying, it) }, Modifier.padding(top = 8.dp))
+                Segments(PaperSize.entries, size, { it.label }, { size = it }, Modifier.padding(vertical = 8.dp))
                 OutlinedTextField(
                     value = pagesText, onValueChange = { pagesText = it }, label = { Text("Pages") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                Text("${peso(price)} per page" + (pages?.let { " · ${peso(price * it)}" } ?: ""), Modifier.padding(top = 8.dp))
+                Text(peso(price * (pages ?: 0)), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.displaySmall)
+                Text("${peso(price)} per page", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {

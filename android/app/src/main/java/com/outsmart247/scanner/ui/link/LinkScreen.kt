@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.link
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -81,7 +81,7 @@ data class LinkState(
     val done: String? = null,
 )
 
-private fun ProductEntity.label() = listOf(product, brand, size).filter { it.isNotBlank() }.joinToString(" · ")
+private fun ProductEntity.label() = listOf(product, brand, size).filter { it.isNotBlank() }.joinToString(", ")
 private fun ProductEntity.identity() = listOf(category, product, brand, size)
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -120,11 +120,6 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
     fun cancelPick() = state.update { if (it.busy) it else it.copy(product = null, error = null) }
 
     fun rescan() = state.update { if (it.busy) it else it.copy(barcode = null, linkedTo = emptyList(), error = null) }
-
-    fun next() {
-        query.value = ""
-        state.value = LinkState()
-    }
 
     /** Called from the dialog, so every product in [LinkState.linkedTo] has been shown as a warning. */
     fun confirm() {
@@ -190,7 +185,7 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
             val done = s.done
             val code = s.barcode
             when {
-                done != null -> DoneCard(done, onNext = vm::next, onBack = onBack)
+                done != null -> DoneCard(done, onBack = onBack)
                 code == null -> BarcodeStep(s, onBarcode = vm::setBarcode)
                 else -> {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -211,8 +206,10 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
                         onValueChange = { vm.query.value = it },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         placeholder = { Text("Product, brand or category") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                     if (results.isEmpty() && query.isNotBlank()) {
                         Text("No matches for \"$query\"", Modifier.padding(16.dp))
@@ -245,7 +242,7 @@ private fun BarcodeStep(s: LinkState, onBarcode: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Text(
-            s.product?.let { "Scan the barcode for ${it.label()}" } ?: "Scan the barcode you want to link",
+            s.product?.let { "Scan the barcode for ${it.label()}" } ?: "Scan the barcode",
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.titleMedium,
         )
@@ -281,7 +278,7 @@ private fun ConfirmDialog(s: LinkState, p: ProductEntity, code: String, onConfir
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(code, style = MaterialTheme.typography.titleMedium)
-                Text("${p.label()}\n${p.category} · ${peso(p.price)}")
+                Text("${p.label()}\n${p.category}, ${peso(p.price)}")
                 if (p.barcodes.isNotBlank() && !already) {
                     Text("This product already has ${p.barcodes}. The new barcode will be added to it.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -304,7 +301,7 @@ private fun ConfirmDialog(s: LinkState, p: ProductEntity, code: String, onConfir
 }
 
 @Composable
-private fun DoneCard(message: String, onNext: () -> Unit, onBack: () -> Unit) {
+private fun DoneCard(message: String, onBack: () -> Unit) {
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -312,10 +309,7 @@ private fun DoneCard(message: String, onNext: () -> Unit, onBack: () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(message, style = MaterialTheme.typography.titleMedium)
             Text("Saved to your sheet.", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onNext) { Text("Link another") }
-                OutlinedButton(onClick = onBack) { Text("Done") }
-            }
+            Button(onClick = onBack) { Text("Done") }
         }
     }
 }

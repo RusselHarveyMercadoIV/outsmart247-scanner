@@ -1,5 +1,16 @@
 package com.outsmart247.scanner.ui.scan
 
+import com.outsmart247.scanner.ui.theme.TagYellow
+import com.outsmart247.scanner.ui.common.PriceTag
+import com.outsmart247.scanner.ui.common.BigButton
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material3.Surface
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.animateContentSize
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,21 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,9 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +68,8 @@ import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.Routes
 import com.outsmart247.scanner.data.local.ProductEntity
 import com.outsmart247.scanner.domain.peso
-import com.outsmart247.scanner.ui.home.SyncStatusBar
+import com.outsmart247.scanner.ui.home.SyncNotice
+import com.outsmart247.scanner.ui.home.SyncPill
 import com.outsmart247.scanner.ui.home.SyncViewModel
 import com.outsmart247.scanner.ui.home.UpdateBanner
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -133,40 +135,41 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
 
     LaunchedEffect(Unit) { container.hardwareScanner.codes.collect { vm.onBarcode(it) } }
 
+    val cart by container.cart.cart.collectAsStateWithLifecycle()
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             // ---- camera ----
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black)) {
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black).clipToBounds()) {
                 if (hasCamera) {
                     CameraScanner(onBarcode = vm::onBarcode, torchOn = torch, modifier = Modifier.fillMaxSize())
-                    // aiming frame
                     Box(
-                        Modifier.align(Alignment.Center).fillMaxWidth(0.8f).height(140.dp)
-                            .border(BorderStroke(3.dp, Color.White.copy(alpha = 0.85f)), RoundedCornerShape(16.dp))
-                    )
-                    Text(
-                        "Point at a barcode",
-                        Modifier.align(Alignment.BottomCenter).padding(12.dp)
-                            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = Color.White, style = MaterialTheme.typography.labelLarge,
+                        Modifier.align(Alignment.Center).fillMaxWidth(0.72f).height(120.dp)
+                            .border(BorderStroke(3.dp, TagYellow), RoundedCornerShape(12.dp))
                     )
                 } else {
-                    Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Camera permission is needed to scan barcodes.", color = Color.White)
+                    Column(
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Allow the camera to scan barcodes", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Button(onClick = { askCamera.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
                     }
                 }
-                // top overlay: torch, search, settings
                 Row(
-                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.45f), contentColor = Color.White)
+                    SyncPill(sync, onClick = { if (sync.configured) syncVm.sync() else onNavigate(Routes.SETTINGS) })
+                    Spacer(Modifier.weight(1f))
+                    val colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f), contentColor = Color.White)
                     if (hasCamera) FilledIconButton(onClick = { torch = !torch }, colors = colors) {
-                        Icon(if (torch) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn, contentDescription = "Flashlight")
-                    }
-                    FilledIconButton(onClick = { onNavigate(Routes.SEARCH) }, colors = colors) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                        Icon(
+                            if (torch) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn,
+                            contentDescription = if (torch) "Turn flashlight off" else "Turn flashlight on",
+                        )
                     }
                     FilledIconButton(onClick = { onNavigate(Routes.SETTINGS) }, colors = colors) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -174,77 +177,74 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
                 }
             }
 
-            // ---- result + status ----
+            // ---- result ----
             Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                    .animateContentSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 UpdateBanner(container.updater)
-                SyncStatusBar(sync, onSync = { syncVm.sync() }, onSetup = { onNavigate(Routes.SETTINGS) }, onUploads = { onNavigate(Routes.UPLOADS) })
+                SyncNotice(sync, onUploads = { onNavigate(Routes.UPLOADS) })
                 when (val r = result) {
-                    null -> Text(
-                        "Scan a product to see its price.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(8.dp),
-                    )
-                    is ScanResult.Found -> PriceCard(r) { container.cart.add(it); onNavigate(Routes.CHECKOUT) }
-                    is ScanResult.NotFound -> NotFoundCard(r, onSearch = { onNavigate(Routes.SEARCH) }, onLink = { onNavigate(Routes.link(barcode = r.code)) })
-                }
-            }
-
-            NavigationBar(Modifier.navigationBarsPadding()) {
-                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.CHECKOUT) }, icon = { Icon(Icons.Filled.PointOfSale, null) }, label = { Text("Checkout") })
-                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.link()) }, icon = { Icon(Icons.Filled.Link, null) }, label = { Text("Link") })
-                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.SEARCH) }, icon = { Icon(Icons.Filled.Search, null) }, label = { Text("Search") })
-                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.GCASH) }, icon = { Icon(Icons.Filled.AccountBalanceWallet, null) }, label = { Text("GCash") })
-            }
-        }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
-    }
-}
-
-@Composable
-private fun PriceCard(r: ScanResult.Found, onSell: (ProductEntity) -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (r.products.size > 1) {
-                Text("${r.products.size} products share this barcode", style = MaterialTheme.typography.labelLarge)
-            }
-            r.products.forEachIndexed { i, p ->
-                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.product, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            listOf(p.brand, p.size).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            p.category + (p.qty?.let { " · Qty ${it.toInt()}" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    null -> {
+                        Text("Scan to check a price", style = MaterialTheme.typography.headlineSmall)
+                        Text("Line up the barcode inside the yellow frame.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(peso(p.price), fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
+                    is ScanResult.Found -> {
+                        if (r.products.size > 1) Text("${r.products.size} products use this barcode", style = MaterialTheme.typography.titleMedium)
+                        r.products.forEach { p ->
+                            PriceTag(p)
+                            FilledTonalButton(
+                                onClick = { container.cart.add(p); onNavigate(Routes.CHECKOUT) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.medium,
+                            ) { Text("Add to sale") }
+                        }
+                    }
+                    is ScanResult.NotFound -> NotFound(r, onLink = { onNavigate(Routes.link(barcode = r.code)) })
                 }
-                OutlinedButton(onClick = { onSell(p) }) { Text("Add to sale") }
             }
-            Text(r.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            // ---- actions ----
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SideAction(Icons.Filled.Search, "Search") { onNavigate(Routes.SEARCH) }
+                    BigButton(
+                        if (cart.lines.isEmpty()) "Checkout" else "Sale ${peso(cart.total)}",
+                        onClick = { onNavigate(Routes.CHECKOUT) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    SideAction(Icons.Filled.AccountBalanceWallet, "GCash") { onNavigate(Routes.GCASH) }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
+    }
+}
+
+@Composable
+private fun SideAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = Color.Transparent, shape = MaterialTheme.shapes.medium) {
+        Column(
+            Modifier.widthIn(min = 68.dp).heightIn(min = 60.dp).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
-private fun NotFoundCard(r: ScanResult.NotFound, onSearch: () -> Unit, onLink: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Not in the sheet", style = MaterialTheme.typography.titleMedium)
-            Text("Barcode ${r.code} isn't linked to any product yet.", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onLink) { Text("Link to a product") }
-                OutlinedButton(onClick = onSearch) { Text("Search") }
-            }
-        }
+private fun NotFound(r: ScanResult.NotFound, onLink: () -> Unit) {
+    Text("Not linked to a product yet", style = MaterialTheme.typography.headlineSmall)
+    Text("Barcode ${r.code}. Choose its product once and it will scan from then on.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = onLink, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
+        Text("Link to a product")
     }
 }

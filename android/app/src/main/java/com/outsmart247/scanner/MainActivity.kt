@@ -33,7 +33,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val LINK = "link?barcode={barcode}&product={product}"
 
-    /** Start from a scanned barcode, from a product, or from neither. */
+    /** Start from a scanned barcode or from a product. */
     fun link(barcode: String? = null, productId: String? = null): String {
         val args = listOfNotNull(barcode?.let { "barcode=${Uri.encode(it)}" }, productId?.let { "product=${Uri.encode(it)}" })
         return if (args.isEmpty()) "link" else "link?" + args.joinToString("&")

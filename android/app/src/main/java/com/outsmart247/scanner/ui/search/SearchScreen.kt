@@ -1,5 +1,8 @@
 package com.outsmart247.scanner.ui.search
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.outsmart247.scanner.ui.common.detail
+import com.outsmart247.scanner.ui.common.PriceChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,7 +37,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.local.ProductEntity
-import com.outsmart247.scanner.domain.peso
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,7 +77,9 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (Produc
                 onValueChange = { vm.query.value = it },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 placeholder = { Text("Product, brand or category") },
-                singleLine = true,
+singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Text(
@@ -87,7 +90,7 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (Produc
             )
             if (results.isEmpty()) {
                 Text(
-                    if (query.isBlank()) "No products yet — sync from the home screen." else "No matches for \"$query\"",
+                    if (query.isBlank()) "No products yet. Sync from the home screen." else "No matches for \"$query\"",
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -105,25 +108,22 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (Produc
 @Composable
 fun ProductRow(p: ProductEntity, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(p.product, style = MaterialTheme.typography.titleSmall)
-            Text(
-                listOf(p.brand, p.size).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                p.category + if (p.barcodes.isBlank()) " · no barcode" else "",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (p.detail().isNotBlank()) {
+                Text(p.detail(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (p.barcodes.isBlank()) {
+                Text("No barcode yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(peso(p.price), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            p.qty?.let { Text("Qty ${it.toInt()}", style = MaterialTheme.typography.labelSmall) }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PriceChip(p.price)
+            p.qty?.let { Text("${it.toInt()} in stock", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

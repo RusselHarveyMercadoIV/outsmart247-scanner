@@ -1,11 +1,13 @@
 package com.outsmart247.scanner.ui.gcash
 
+import com.outsmart247.scanner.ui.common.Segments
+import com.outsmart247.scanner.ui.common.BottomBar
+import com.outsmart247.scanner.ui.common.BigButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,47 +81,56 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 160.dp)) },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GcashType.entries.forEach { t ->
-                    FilterChip(
-                        selected = t == type,
-                        onClick = { type = t; feePaid = FeePaid.optionsFor(t).first() },
-                        label = { Text(t.label) },
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding()) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Segments(GcashType.entries, type, { it.label }, { type = it; feePaid = FeePaid.optionsFor(it).first() })
+                OutlinedTextField(
+                    value = amountText, onValueChange = { amountText = it; feeText = null },
+                    label = { Text("Amount") }, prefix = { Text("₱", style = MaterialTheme.typography.displaySmall) },
+                    textStyle = MaterialTheme.typography.displaySmall, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                )
+                Field("Fee", feeText ?: if (suggested > 0) suggested.toLong().toString() else "", KeyboardType.Decimal) { feeText = it }
+                if (FeePaid.optionsFor(type).size > 1) {
+                    Segments(FeePaid.optionsFor(type), feePaid, { it.label }, { feePaid = it })
+                }
+                var details by rememberSaveable { mutableStateOf(false) }
+                if (details) {
+                    Field("Reference number", refNo, KeyboardType.Number) { refNo = it }
+                    Field("Customer number", customerNo, KeyboardType.Phone) { customerNo = it }
+                    Field("Notes", notes, KeyboardType.Text) { notes = it }
+                } else {
+                    TextButton(onClick = { details = true }) { Text("Add reference, number or notes") }
+                }
+            }
+            BottomBar {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (valid && amount != null && fee != null) {
+                        val flows = Gcash.flows(type, feePaid, amount, fee)
+                        MoneyRow(if (flows.drawer >= 0) "Collect cash" else "Give cash", flows.drawer)
+                        MoneyRow(if (flows.wallet >= 0) "Receive in GCash" else "Send in GCash", flows.wallet)
+                    }
+                    BigButton(
+                        "Record ${type.label.lowercase()}",
+                        onClick = {
+                            if (amount != null && fee != null) {
+                                val t = StoreTime.now()
+                                confirming = GcashRequest(
+                                    Ids.gcash(), t.date, t.time, type.label, amount, fee, feePaid.label,
+                                    refNo.trim(), customerNo.trim(), plainText(notes),
+                                )
+                            }
+                        },
+                        enabled = valid,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            Field("Amount", amountText, KeyboardType.Decimal) { amountText = it; feeText = null }
-            Field("Fee (₱5 per ₱500, editable)", feeText ?: if (suggested > 0) suggested.toLong().toString() else "", KeyboardType.Decimal) { feeText = it }
-            Text("Fee paid", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FeePaid.optionsFor(type).forEach { f -> FilterChip(selected = f == feePaid, onClick = { feePaid = f }, label = { Text(f.label) }) }
-            }
-            if (valid && amount != null && fee != null) {
-                val flows = Gcash.flows(type, feePaid, amount, fee)
-                Text("Cash drawer ${signed(flows.drawer)} · GCash wallet ${signed(flows.wallet)}", style = MaterialTheme.typography.titleMedium)
-            }
-            Field("Ref No. (optional)", refNo, KeyboardType.Number) { refNo = it }
-            Field("Customer No. (optional)", customerNo, KeyboardType.Phone) { customerNo = it }
-            Field("Notes (optional)", notes, KeyboardType.Text) { notes = it }
-            Button(
-                onClick = {
-                    if (amount != null && fee != null) {
-                        val t = StoreTime.now()
-                        confirming = GcashRequest(
-                            Ids.gcash(), t.date, t.time, type.label, amount, fee, feePaid.label,
-                            refNo.trim(), customerNo.trim(), plainText(notes),
-                        )
-                    }
-                },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text("Record ${type.label}") }
         }
     }
 
@@ -158,7 +168,13 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
     }
 }
 
-private fun signed(v: Double) = (if (v > 0) "+" else "") + peso(v)
+@Composable
+private fun MoneyRow(label: String, amount: Double) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(peso(kotlin.math.abs(amount)), style = MaterialTheme.typography.titleLarge)
+    }
+}
 
 @Composable
 private fun Field(label: String, value: String, type: KeyboardType, onChange: (String) -> Unit) {

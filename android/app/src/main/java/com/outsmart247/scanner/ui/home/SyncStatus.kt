@@ -1,18 +1,14 @@
 package com.outsmart247.scanner.ui.home
 
-import androidx.compose.foundation.layout.Column
+import com.outsmart247.scanner.ui.common.Dot
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,7 +16,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,7 +30,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import android.text.format.DateUtils
 
 data class SyncStatus(
     val configured: Boolean = false,
@@ -93,47 +87,40 @@ class SyncViewModel(private val c: AppContainer) : ViewModel() {
     }
 }
 
-/** One-line sync status with a sync button; expands to show errors. */
+/** Sync status over the camera; tap to sync now. */
 @Composable
-fun SyncStatusBar(state: SyncStatus, onSync: () -> Unit, onSetup: () -> Unit, onUploads: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            if (!state.configured) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Not connected to the sheet", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    FilledTonalButton(onClick = onSetup) { Text("Settings") }
-                }
-                return@Column
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val last = if (state.lastSyncedAt == 0L) "not synced yet"
-                else "synced " + DateUtils.getRelativeTimeSpanString(state.lastSyncedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-                Text(
-                    buildString {
-                        append("${state.productCount} products · $last")
-                        if (state.pendingUploads > 0) append(" · ${state.pendingUploads} waiting to upload")
-                    },
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (state.syncing) {
-                    CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
-                } else {
-                    IconButton(onClick = onSync) { Icon(Icons.Filled.Sync, contentDescription = "Sync now") }
-                }
-            }
-            if (state.failedUploads > 0 || state.pendingUploads > 0) {
-                TextButton(onClick = onUploads) {
-                    if (state.failedUploads > 0) Text("${state.failedUploads} rejected by the sheet — review", color = MaterialTheme.colorScheme.error)
-                    else Text("View waiting uploads")
-                }
-            }
-            state.error?.let {
-                Spacer(Modifier.width(4.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
+fun SyncPill(state: SyncStatus, onClick: () -> Unit) {
+    val ok = state.configured && state.error == null && state.failedUploads == 0
+    Surface(onClick = onClick, color = Color.Black.copy(alpha = 0.5f), contentColor = Color.White, shape = CircleShape) {
+        Row(
+            Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.syncing) CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+            else Dot(if (ok) Color(0xFF6EE7A0) else Color(0xFFFF8A7A))
+            Text(
+                when {
+                    !state.configured -> "Not connected"
+                    state.syncing -> "Syncing"
+                    state.error != null -> "Sync problem"
+                    state.pendingUploads > 0 -> "${state.pendingUploads} to upload"
+                    state.lastSyncedAt == 0L -> "Not synced yet"
+                    else -> "${state.productCount} products"
+                },
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
+    }
+}
+
+/** Shown only when something needs attention. */
+@Composable
+fun SyncNotice(state: SyncStatus, onUploads: () -> Unit) {
+    state.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+    if (state.failedUploads > 0) {
+        TextButton(onClick = onUploads) { Text("${state.failedUploads} rejected by the sheet. Review", color = MaterialTheme.colorScheme.error) }
+    } else if (state.pendingUploads > 0) {
+        TextButton(onClick = onUploads) { Text("View waiting uploads") }
     }
 }
