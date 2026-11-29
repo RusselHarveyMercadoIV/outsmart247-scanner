@@ -105,6 +105,12 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE failed = 1 ORDER BY createdAt")
     fun failed(): Flow<List<OutboxEntity>>
 
+    @Query("SELECT * FROM outbox ORDER BY createdAt")
+    fun all(): Flow<List<OutboxEntity>>
+
+    @Query("UPDATE outbox SET failed = 0")
+    suspend fun retryAll()
+
     @Query("DELETE FROM outbox WHERE id = :id")
     suspend fun delete(id: String)
 

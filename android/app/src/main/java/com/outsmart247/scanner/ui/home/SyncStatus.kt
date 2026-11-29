@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ data class SyncStatus(
     val productCount: Int = 0,
     val lastSyncedAt: Long = 0,
     val pendingUploads: Int = 0,
+    val failedUploads: Int = 0,
     val syncing: Boolean = false,
     val error: String? = null,
 )
@@ -51,8 +53,8 @@ class SyncViewModel(private val c: AppContainer) : ViewModel() {
     private val error = MutableStateFlow<String?>(null)
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
-    val state = combine(c.settings.settings, c.products.count, c.outbox.pendingCount, syncing, error) { s, count, pending, busy, err ->
-        SyncStatus(s.endpoint.isConfigured, count, s.lastSyncedAt, pending, busy, err)
+    val state = combine(c.settings.settings, c.products.count, c.outbox.all, syncing, error) { s, count, queued, busy, err ->
+        SyncStatus(s.endpoint.isConfigured, count, s.lastSyncedAt, queued.count { !it.failed }, queued.count { it.failed }, busy, err)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncStatus())
 
     init {
@@ -93,7 +95,7 @@ class SyncViewModel(private val c: AppContainer) : ViewModel() {
 
 /** One-line sync status with a sync button; expands to show errors. */
 @Composable
-fun SyncStatusBar(state: SyncStatus, onSync: () -> Unit, onSetup: () -> Unit, modifier: Modifier = Modifier) {
+fun SyncStatusBar(state: SyncStatus, onSync: () -> Unit, onSetup: () -> Unit, onUploads: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             if (!state.configured) {
@@ -120,6 +122,12 @@ fun SyncStatusBar(state: SyncStatus, onSync: () -> Unit, onSetup: () -> Unit, mo
                     CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                 } else {
                     IconButton(onClick = onSync) { Icon(Icons.Filled.Sync, contentDescription = "Sync now") }
+                }
+            }
+            if (state.failedUploads > 0 || state.pendingUploads > 0) {
+                TextButton(onClick = onUploads) {
+                    if (state.failedUploads > 0) Text("${state.failedUploads} rejected by the sheet — review", color = MaterialTheme.colorScheme.error)
+                    else Text("View waiting uploads")
                 }
             }
             state.error?.let {

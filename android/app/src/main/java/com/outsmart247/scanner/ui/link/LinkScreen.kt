@@ -176,6 +176,8 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
     val query by vm.query.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
 
+    LaunchedEffect(Unit) { container.hardwareScanner.codes.collect { vm.setBarcode(it) } }
+
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Link barcode") },

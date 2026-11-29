@@ -57,7 +57,7 @@ class SearchViewModel(c: AppContainer) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (ProductEntity) -> Unit) {
+fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (ProductEntity) -> Unit, hint: String = "Tap a product to link a barcode to it") {
     val vm: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
     val query by vm.query.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
@@ -80,7 +80,7 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (Produc
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Text(
-                "Tap a product to link a barcode to it",
+                hint,
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -60,6 +60,24 @@ class RulesTest {
         assertEquals(null, linkableBarcode("ñ—"))
     }
 
+    @Test fun `cart merges lines and keeps one sale id`() {
+        val a = CartLine("Coke", "Coca-Cola", "290ml", 20.0, 1)
+        var c = Cart().add(a) { "S1" }.add(a) { "S2" }.add(a.copy(size = "1L", price = 45.5)) { "S3" }
+        assertEquals("S1", c.saleId)
+        assertEquals(listOf(2, 1), c.lines.map { it.qty })
+        assertEquals(85.5, c.total, 0.0)
+        c = c.setQty(a, 0)
+        assertEquals(45.5, c.total, 0.0)
+        assertEquals(Cart(), c.setQty(c.lines[0], 0))
+        assertEquals(0.3, Cart(lines = listOf(a.copy(price = 0.1, qty = 3))).total, 0.0)
+    }
+
+    @Test fun `typed amounts`() {
+        assertEquals(1250.5, parseMoney("1,250.50")!!, 0.0)
+        listOf("", "abc", "-5", "1.234", "NaN", "1e5").forEach { assertEquals(it, null, parseMoney(it)) }
+        assertEquals("SUM(A1)", plainText(" =SUM(A1)"))
+    }
+
     @Test fun `peso formatting`() {
         assertEquals("₱15", peso(15.0))
         assertEquals("₱1,285", peso(1285.0))

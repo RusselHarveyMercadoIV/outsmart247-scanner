@@ -34,8 +34,8 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 
 /**
- * Live camera preview that reports barcodes. The same code is reported at most once every
- * [repeatMs] milliseconds so holding a product in front of the camera doesn't fire repeatedly.
+ * Live camera preview that reports barcodes. The same code is reported again only after it
+ * has been out of view for [repeatMs] milliseconds, so holding a product in front of the camera doesn't fire repeatedly.
  */
 @OptIn(ExperimentalGetImage::class)
 @Composable
@@ -77,9 +77,10 @@ fun CameraScanner(
                     val value = codes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) } ?: return@addOnSuccessListener
                     val now = System.currentTimeMillis()
                     if (value != last || now - lastAt > repeatMs) {
-                        last = value; lastAt = now
+                        last = value
                         callback(value)
                     }
+                    lastAt = now // still in view: keep it from firing again
                 }
                 .addOnCompleteListener { proxy.close() }
         }

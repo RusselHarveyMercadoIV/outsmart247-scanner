@@ -102,6 +102,14 @@ class OutboxRepository(
 
     val pendingCount: Flow<Int> = dao.pendingCount()
     val failed: Flow<List<OutboxEntity>> = dao.failed()
+    val all: Flow<List<OutboxEntity>> = dao.all()
+
+    suspend fun retryAll() {
+        dao.retryAll()
+        onEnqueued()
+    }
+
+    suspend fun delete(id: String) = dao.delete(id)
 
     suspend fun enqueueSale(req: SaleRequest) {
         dao.insert(OutboxEntity(req.saleId, "recordSale", api.json.encodeToString(req), System.currentTimeMillis()))
@@ -120,6 +128,7 @@ class OutboxRepository(
         val endpoint = settings.current().endpoint
         val items = dao.pending()
         var sent = 0
+        var skipped = 0
         for (item in items) {
             try {
                 api.send(endpoint, item.action, api.json.parseToJsonElement(item.payload).jsonObject)
@@ -127,12 +136,13 @@ class OutboxRepository(
                 sent++
             } catch (e: ApiException) {
                 dao.markError(item.id, "${e.code}: ${e.message}", failed = e.isPermanent)
+                if (e.code == "SERVER_ERROR") { skipped++; continue } // one bad entry mustn't block the rest
                 if (!e.isPermanent) return FlushResult(sent, items.size - sent, e.message)
             } catch (e: Exception) {
                 dao.markError(item.id, e.message ?: e.javaClass.simpleName, failed = false)
                 return FlushResult(sent, items.size - sent, e.message ?: "Network error")
             }
         }
-        FlushResult(sent, 0, null)
+        FlushResult(sent, skipped, null)
     }
 }

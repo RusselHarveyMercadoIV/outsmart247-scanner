@@ -2,6 +2,8 @@ package com.outsmart247.scanner
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +14,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.outsmart247.scanner.ui.checkout.CheckoutScreen
+import com.outsmart247.scanner.ui.gcash.GcashScreen
+import com.outsmart247.scanner.ui.uploads.UploadsScreen
 import com.outsmart247.scanner.ui.link.LinkScreen
 import com.outsmart247.scanner.ui.scan.ScanScreen
 import com.outsmart247.scanner.ui.search.SearchScreen
@@ -21,6 +26,10 @@ import com.outsmart247.scanner.ui.theme.ScannerTheme
 object Routes {
     const val SCAN = "scan"
     const val SEARCH = "search"
+    const val CHECKOUT = "checkout"
+    const val PICK = "pick"
+    const val GCASH = "gcash"
+    const val UPLOADS = "uploads"
     const val SETTINGS = "settings"
     const val LINK = "link?barcode={barcode}&product={product}"
 
@@ -64,12 +73,43 @@ class MainActivity : ComponentActivity() {
                             onBack = { nav.popBackStack() },
                         )
                     }
+                    composable(Routes.CHECKOUT) {
+                        CheckoutScreen(
+                            container,
+                            onNavigate = { nav.navigate(it) { launchSingleTop = true } },
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
+                    composable(Routes.PICK) {
+                        SearchScreen(
+                            container,
+                            onBack = { nav.popBackStack() },
+                            onProduct = { p ->
+                                // a second tap during the closing animation must not add it twice
+                                if (nav.currentDestination?.route == Routes.PICK) {
+                                    container.cart.add(p)
+                                    nav.popBackStack()
+                                }
+                            },
+                            hint = "Tap a product to add it to the sale",
+                        )
+                    }
+                    composable(Routes.GCASH) { GcashScreen(container, onBack = { nav.popBackStack() }) }
+                    composable(Routes.UPLOADS) { UploadsScreen(container, onBack = { nav.popBackStack() }) }
                     composable(Routes.SETTINGS) {
                         SettingsScreen(container, onBack = { nav.popBackStack() })
                     }
                 }
             }
         }
+    }
+
+    /** Bluetooth/USB scanners type like a keyboard; text fields still get their keys normally. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val typing = window.decorView.findFocus()?.onCheckIsTextEditor() == true
+        val physical = event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD
+        if (physical && !typing && (application as ScannerApp).container.hardwareScanner.onKey(event)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     /** Opening (or returning to) the app refreshes from the sheet if the last sync is a few minutes old. */

@@ -48,7 +48,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,7 +117,6 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
     val sync by syncVm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var torch by remember { mutableStateOf(false) }
 
     var hasCamera by remember {
@@ -133,7 +131,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
     LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(Unit) { syncVm.messages.collect { snackbar.showSnackbar(it) } }
 
-    fun soon(name: String) = scope.launch { snackbar.showSnackbar("$name is coming in the next update") }
+    LaunchedEffect(Unit) { container.hardwareScanner.codes.collect { vm.onBarcode(it) } }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
@@ -182,7 +180,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 UpdateBanner(container.updater)
-                SyncStatusBar(sync, onSync = { syncVm.sync() }, onSetup = { onNavigate(Routes.SETTINGS) })
+                SyncStatusBar(sync, onSync = { syncVm.sync() }, onSetup = { onNavigate(Routes.SETTINGS) }, onUploads = { onNavigate(Routes.UPLOADS) })
                 when (val r = result) {
                     null -> Text(
                         "Scan a product to see its price.",
@@ -190,16 +188,16 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(8.dp),
                     )
-                    is ScanResult.Found -> PriceCard(r)
+                    is ScanResult.Found -> PriceCard(r) { container.cart.add(it); onNavigate(Routes.CHECKOUT) }
                     is ScanResult.NotFound -> NotFoundCard(r, onSearch = { onNavigate(Routes.SEARCH) }, onLink = { onNavigate(Routes.link(barcode = r.code)) })
                 }
             }
 
             NavigationBar(Modifier.navigationBarsPadding()) {
-                NavigationBarItem(selected = false, onClick = { soon("Checkout") }, icon = { Icon(Icons.Filled.PointOfSale, null) }, label = { Text("Checkout") })
+                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.CHECKOUT) }, icon = { Icon(Icons.Filled.PointOfSale, null) }, label = { Text("Checkout") })
                 NavigationBarItem(selected = false, onClick = { onNavigate(Routes.link()) }, icon = { Icon(Icons.Filled.Link, null) }, label = { Text("Link") })
                 NavigationBarItem(selected = false, onClick = { onNavigate(Routes.SEARCH) }, icon = { Icon(Icons.Filled.Search, null) }, label = { Text("Search") })
-                NavigationBarItem(selected = false, onClick = { soon("GCash") }, icon = { Icon(Icons.Filled.AccountBalanceWallet, null) }, label = { Text("GCash") })
+                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.GCASH) }, icon = { Icon(Icons.Filled.AccountBalanceWallet, null) }, label = { Text("GCash") })
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
@@ -207,7 +205,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
 }
 
 @Composable
-private fun PriceCard(r: ScanResult.Found) {
+private fun PriceCard(r: ScanResult.Found, onSell: (ProductEntity) -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (r.products.size > 1) {
@@ -230,6 +228,7 @@ private fun PriceCard(r: ScanResult.Found) {
                     }
                     Text(peso(p.price), fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
                 }
+                OutlinedButton(onClick = { onSell(p) }) { Text("Add to sale") }
             }
             Text(r.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
