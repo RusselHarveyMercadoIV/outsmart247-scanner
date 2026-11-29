@@ -94,6 +94,16 @@ class ScanViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** Looks the last scan up again, e.g. after its barcode was just linked. */
+    fun refresh() {
+        val before = result.value ?: return
+        viewModelScope.launch {
+            val matches = c.products.findByBarcode(before.code)
+            val now = if (matches.isEmpty()) ScanResult.NotFound(before.code) else ScanResult.Found(before.code, matches)
+            result.compareAndSet(before, now)
+        }
+    }
+
     companion object {
         fun factory(c: AppContainer) = viewModelFactory { initializer { ScanViewModel(c) } }
     }
@@ -120,6 +130,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
     val beeper = remember { ScanFeedback(context) }
     DisposableEffect(Unit) { onDispose { beeper.release() } }
     LaunchedEffect(Unit) { vm.feedback.collect { if (it) beeper.success() else beeper.notFound() } }
+    LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(Unit) { syncVm.messages.collect { snackbar.showSnackbar(it) } }
 
     fun soon(name: String) = scope.launch { snackbar.showSnackbar("$name is coming in the next update") }
@@ -180,13 +191,13 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
                         modifier = Modifier.padding(8.dp),
                     )
                     is ScanResult.Found -> PriceCard(r)
-                    is ScanResult.NotFound -> NotFoundCard(r, onSearch = { onNavigate(Routes.SEARCH) }, onLink = { soon("Link Barcode") })
+                    is ScanResult.NotFound -> NotFoundCard(r, onSearch = { onNavigate(Routes.SEARCH) }, onLink = { onNavigate(Routes.link(barcode = r.code)) })
                 }
             }
 
             NavigationBar(Modifier.navigationBarsPadding()) {
                 NavigationBarItem(selected = false, onClick = { soon("Checkout") }, icon = { Icon(Icons.Filled.PointOfSale, null) }, label = { Text("Checkout") })
-                NavigationBarItem(selected = false, onClick = { soon("Link Barcode") }, icon = { Icon(Icons.Filled.Link, null) }, label = { Text("Link") })
+                NavigationBarItem(selected = false, onClick = { onNavigate(Routes.link()) }, icon = { Icon(Icons.Filled.Link, null) }, label = { Text("Link") })
                 NavigationBarItem(selected = false, onClick = { onNavigate(Routes.SEARCH) }, icon = { Icon(Icons.Filled.Search, null) }, label = { Text("Search") })
                 NavigationBarItem(selected = false, onClick = { soon("GCash") }, icon = { Icon(Icons.Filled.AccountBalanceWallet, null) }, label = { Text("GCash") })
             }

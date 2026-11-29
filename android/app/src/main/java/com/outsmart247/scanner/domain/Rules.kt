@@ -23,7 +23,11 @@ object Ids {
 }
 
 /** Barcode as stored/compared: alphanumerics only, uppercase (matches the backend). */
-fun normalizeBarcode(raw: String): String = raw.filter { it.isLetterOrDigit() }.uppercase()
+fun normalizeBarcode(raw: String): String = raw.filter { it in '0'..'9' || it in 'A'..'Z' || it in 'a'..'z' }.uppercase()
+
+/** The barcode to store when linking, or null for things that aren't product barcodes (e.g. QR links). */
+fun linkableBarcode(raw: String): String? =
+    normalizeBarcode(raw).takeIf { "://" !in raw && it.length in 4..32 }
 
 /**
  * Codes to try when looking up a scan: UPC-A (12 digits) and EAN-13 (13 digits) are the same barcode with or

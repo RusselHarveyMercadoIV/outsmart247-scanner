@@ -1,5 +1,6 @@
 package com.outsmart247.scanner
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,8 @@ import kotlinx.coroutines.launch
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.outsmart247.scanner.ui.link.LinkScreen
 import com.outsmart247.scanner.ui.scan.ScanScreen
 import com.outsmart247.scanner.ui.search.SearchScreen
 import com.outsmart247.scanner.ui.settings.SettingsScreen
@@ -19,6 +22,13 @@ object Routes {
     const val SCAN = "scan"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
+    const val LINK = "link?barcode={barcode}&product={product}"
+
+    /** Start from a scanned barcode, from a product, or from neither. */
+    fun link(barcode: String? = null, productId: String? = null): String {
+        val args = listOfNotNull(barcode?.let { "barcode=${Uri.encode(it)}" }, productId?.let { "product=${Uri.encode(it)}" })
+        return if (args.isEmpty()) "link" else "link?" + args.joinToString("&")
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -34,7 +44,25 @@ class MainActivity : ComponentActivity() {
                         ScanScreen(container, onNavigate = { nav.navigate(it) { launchSingleTop = true } })
                     }
                     composable(Routes.SEARCH) {
-                        SearchScreen(container, onBack = { nav.popBackStack() })
+                        SearchScreen(
+                            container,
+                            onBack = { nav.popBackStack() },
+                            onProduct = { nav.navigate(Routes.link(productId = it.id)) { launchSingleTop = true } },
+                        )
+                    }
+                    composable(
+                        Routes.LINK,
+                        arguments = listOf(
+                            navArgument("barcode") { nullable = true; defaultValue = null },
+                            navArgument("product") { nullable = true; defaultValue = null },
+                        ),
+                    ) { entry ->
+                        LinkScreen(
+                            container,
+                            barcode = entry.arguments?.getString("barcode"),
+                            productId = entry.arguments?.getString("product"),
+                            onBack = { nav.popBackStack() },
+                        )
                     }
                     composable(Routes.SETTINGS) {
                         SettingsScreen(container, onBack = { nav.popBackStack() })

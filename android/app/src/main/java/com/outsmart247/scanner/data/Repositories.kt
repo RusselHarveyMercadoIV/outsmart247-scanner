@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 
 fun ProductDto.toEntity(): ProductEntity {
@@ -37,11 +38,13 @@ class ProductRepository(
     private val settings: SettingsStore,
 ) {
     private val dao = db.products()
+    /** Keeps a download that started before a link from overwriting it with older data. */
+    private val cacheLock = Mutex()
 
     val count: Flow<Int> = dao.count()
 
     /** Downloads every product from the sheet and replaces the local cache. Returns the product count. */
-    suspend fun sync(): Int {
+    suspend fun sync(): Int = cacheLock.withLock {
         val result = api.products(settings.current().endpoint)
         val entities = result.products.map { it.toEntity() }
         val barcodes = result.products.flatMap { p ->
@@ -49,7 +52,7 @@ class ProductRepository(
         }
         dao.replaceAll(entities, barcodes)
         settings.setLastSynced(System.currentTimeMillis())
-        return entities.size
+        entities.size
     }
 
     /** All products with this barcode (usually one; several when e.g. pack and per-piece share it). */
@@ -62,16 +65,25 @@ class ProductRepository(
      * Links [rawBarcode] to [product] in the sheet, then updates the local cache.
      * Throws [ApiException] with code BARCODE_IN_USE when another product has it (unless [force]).
      */
-    suspend fun linkBarcode(product: ProductEntity, rawBarcode: String, force: Boolean = false): LinkBarcodeResult {
+    suspend fun linkBarcode(product: ProductEntity, rawBarcode: String, force: Boolean = false): LinkBarcodeResult = cacheLock.withLock {
         val barcode = normalizeBarcode(rawBarcode)
         val result = api.linkBarcode(
             settings.current().endpoint,
             LinkBarcodeRequest(product.category, product.row, product.product, product.brand, product.size, barcode, force),
         )
-        dao.insertBarcodes(listOf(BarcodeEntity(barcode, product.id)))
-        dao.setBarcodesText(product.id, result.barcodes.joinToString(", "))
-        return result
+        // If the row moved in the sheet, our cached row may now be another product; the caller re-syncs instead.
+        if (result.row == product.row) {
+            dao.insertBarcodes(listOf(BarcodeEntity(barcode, product.id)))
+            dao.setBarcodesText(product.id, result.barcodes.joinToString(", "))
+        }
+        result
     }
+
+    suspend fun byId(id: String): ProductEntity? = dao.byId(id)
+
+    /** The products listed in a BARCODE_IN_USE error. */
+    fun conflictsIn(e: ApiException): List<ProductEntity> =
+        e.body?.get("conflicts")?.let { api.json.decodeFromJsonElement<List<ProductDto>>(it) }.orEmpty().map { it.toEntity() }
 }
 
 /**

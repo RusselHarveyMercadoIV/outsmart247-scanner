@@ -49,10 +49,11 @@ fun CameraScanner(
     val lifecycleOwner = LocalLifecycleOwner.current
     val callback by rememberUpdatedState(onBarcode)
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var camera by remember { mutableStateOf<Camera?>(null) }
 
     DisposableEffect(lifecycleOwner) {
+        val analysisExecutor = Executors.newSingleThreadExecutor()
+        var disposed = false
         val scanner = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder().setBarcodeFormats(
                 Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
@@ -72,6 +73,7 @@ fun CameraScanner(
             if (media == null) { proxy.close(); return@setAnalyzer }
             scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
                 .addOnSuccessListener(mainExecutor) { codes ->
+                    if (disposed) return@addOnSuccessListener
                     val value = codes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) } ?: return@addOnSuccessListener
                     val now = System.currentTimeMillis()
                     if (value != last || now - lastAt > repeatMs) {
@@ -83,16 +85,24 @@ fun CameraScanner(
         }
 
         val providerFuture = ProcessCameraProvider.getInstance(context)
+        val preview = Preview.Builder().build()
+        var provider: ProcessCameraProvider? = null
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-            provider.unbindAll()
-            camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            if (disposed) return@addListener
+            val p = providerFuture.get()
+            provider = p
+            preview.also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            p.unbindAll()
+            camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
         }, mainExecutor)
 
         onDispose {
-            runCatching { providerFuture.get().unbindAll() }
+            disposed = true
+            analysis.clearAnalyzer()
+            // Only our own use cases: the next screen may already have opened the camera for itself.
+            provider?.unbind(preview, analysis)
             scanner.close()
+            analysisExecutor.shutdown()
         }
     }
 

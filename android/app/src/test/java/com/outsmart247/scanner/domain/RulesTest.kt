@@ -53,6 +53,13 @@ class RulesTest {
         assertEquals("ABC123", normalizeBarcode("abc-123"))
     }
 
+    @Test fun `only product barcodes can be linked`() {
+        assertEquals("4800016022265", linkableBarcode("4800016022265"))
+        assertEquals(null, linkableBarcode("https://example.com/promo"))
+        assertEquals(null, linkableBarcode("12"))
+        assertEquals(null, linkableBarcode("ñ—"))
+    }
+
     @Test fun `peso formatting`() {
         assertEquals("₱15", peso(15.0))
         assertEquals("₱1,285", peso(1285.0))

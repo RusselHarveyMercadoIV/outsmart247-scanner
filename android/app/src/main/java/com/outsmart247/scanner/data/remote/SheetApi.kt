@@ -27,8 +27,8 @@ data class Endpoint(val url: String, val key: String) {
 
 /** The backend answered with ok=false. [code] is e.g. UNAUTHORIZED, BAD_REQUEST, BARCODE_IN_USE. */
 class ApiException(val code: String, message: String, val body: JsonObject? = null) : Exception(message) {
-    /** Errors that will never succeed on retry (as opposed to BUSY / network trouble). */
-    val isPermanent get() = code in setOf("BAD_REQUEST", "UNAUTHORIZED", "NOT_FOUND", "NOT_CONFIGURED", "UNKNOWN_ACTION")
+    /** Errors that will never succeed on retry (a wrong key is fixable in Settings, so it isn't one; as opposed to BUSY / network trouble). */
+    val isPermanent get() = code in setOf("BAD_REQUEST", "NOT_FOUND", "UNKNOWN_ACTION")
 }
 
 @Serializable

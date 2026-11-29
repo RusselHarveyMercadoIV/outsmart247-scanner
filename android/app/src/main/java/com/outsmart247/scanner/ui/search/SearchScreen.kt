@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.search
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +57,7 @@ class SearchViewModel(c: AppContainer) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(container: AppContainer, onBack: () -> Unit) {
+fun SearchScreen(container: AppContainer, onBack: () -> Unit, onProduct: (ProductEntity) -> Unit) {
     val vm: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
     val query by vm.query.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
@@ -78,6 +79,12 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            Text(
+                "Tap a product to link a barcode to it",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (results.isEmpty()) {
                 Text(
                     if (query.isBlank()) "No products yet — sync from the home screen." else "No matches for \"$query\"",
@@ -87,7 +94,7 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit) {
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(results, key = { it.id }) { p ->
-                    ProductRow(p)
+                    ProductRow(p, Modifier.clickable { onProduct(p) })
                     HorizontalDivider()
                 }
             }
