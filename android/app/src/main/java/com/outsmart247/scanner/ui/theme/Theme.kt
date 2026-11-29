@@ -2,12 +2,10 @@
 
 package com.outsmart247.scanner.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -21,78 +19,73 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.outsmart247.scanner.R
 
-/** Shelf-tag yellow; used only for prices, so the price is always the loudest thing on screen. */
-val TagYellow = Color(0xFFFFD83D)
-val TagInk = Color(0xFF2A1245)
-private val Grape = Color(0xFF7E22CE)
-private val Lilac = Color(0xFFF4F0FA)
+/** Sales and main actions. */
+val Red = Color(0xFFD4162C)
+val RedDeep = Color(0xFFA80F20)
+/** GCash, money back, success. */
+val Green = Color(0xFF0A7A45)
+val GreenDeep = Color(0xFF075C33)
+val GreenBright = Color(0xFF3DDC84)
+/** Scanning, printing, selection. */
+val Yellow = Color(0xFFFFC820)
+val YellowSoft = Color(0xFFFFEFB8)
+val Ink = Color(0xFF17191C)
+val Charcoal = Color(0xFF202327)
+val CharcoalSoft = Color(0xFF373B41)
+val Mist = Color(0xFFF1F2F4)
+val Slate = Color(0xFF555C64)
 
-private val Light = lightColorScheme(
-    primary = Grape, onPrimary = Color.White,
-    primaryContainer = Color(0xFFEBDDFB), onPrimaryContainer = TagInk,
-    secondary = TagInk, onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEBDDFB), onSecondaryContainer = TagInk,
-    tertiary = Grape, onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFEBDDFB), onTertiaryContainer = TagInk,
-    background = Lilac, onBackground = TagInk,
-    surface = Lilac, onSurface = TagInk,
-    surfaceVariant = Color(0xFFE6DEF0), onSurfaceVariant = Color(0xFF65557A),
+private val Colors = lightColorScheme(
+    primary = Red, onPrimary = Color.White, primaryContainer = YellowSoft, onPrimaryContainer = Ink,
+    secondary = Ink, onSecondary = Color.White, secondaryContainer = Mist, onSecondaryContainer = Ink,
+    tertiary = Green, onTertiary = Color.White, tertiaryContainer = YellowSoft, onTertiaryContainer = Ink,
+    background = Color.White, onBackground = Ink, surface = Color.White, onSurface = Ink,
+    surfaceVariant = Mist, onSurfaceVariant = Slate,
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White,
-    surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
-    outline = Color(0xFF8D7CA3), outlineVariant = Color(0xFFDDD2EA),
-    error = Color(0xFFB3261E), errorContainer = Color(0xFFFFE1DD), onErrorContainer = Color(0xFF5C110B),
-)
-
-private val Dark = darkColorScheme(
-    primary = Color(0xFFC9A0F5), onPrimary = TagInk,
-    primaryContainer = Color(0xFF4C2475), onPrimaryContainer = Color(0xFFF0E4FC),
-    secondary = Color(0xFFD9C6EE), onSecondary = TagInk,
-    secondaryContainer = Color(0xFF4C2475), onSecondaryContainer = Color(0xFFF0E4FC),
-    tertiary = Color(0xFFC9A0F5), onTertiary = TagInk,
-    tertiaryContainer = Color(0xFF4C2475), onTertiaryContainer = Color(0xFFF0E4FC),
-    background = Color(0xFF1B0E2B), onBackground = Color(0xFFF0E8F8),
-    surface = Color(0xFF1B0E2B), onSurface = Color(0xFFF0E8F8),
-    surfaceVariant = Color(0xFF3B2A52), onSurfaceVariant = Color(0xFFC3B2D6),
-    surfaceContainerLowest = Color(0xFF28183C), surfaceContainerLow = Color(0xFF28183C), surfaceContainer = Color(0xFF28183C),
-    surfaceContainerHigh = Color(0xFF2F1D46), surfaceContainerHighest = Color(0xFF2F1D46),
-    outline = Color(0xFF8D7CA3), outlineVariant = Color(0xFF46345E),
+    surfaceContainerHigh = Color.White, surfaceContainerHighest = Mist, surfaceTint = Color.White,
+    outline = Color(0xFF7B828A), outlineVariant = Color(0xFFE3E5E8),
+    error = RedDeep, onError = Color.White, errorContainer = Color(0xFFFFE1E1), onErrorContainer = RedDeep,
+    inverseSurface = Ink, inverseOnSurface = Color.White, inversePrimary = Yellow,
 )
 
 private fun face(w: FontWeight) =
-    Font(R.font.familjen_grotesk, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    Font(R.font.archivo, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight), FontVariation.width(100f)))
 
-private val Familjen = FontFamily(face(FontWeight.Normal), face(FontWeight.Medium), face(FontWeight.SemiBold), face(FontWeight.Bold))
+private val Archivo = FontFamily(
+    face(FontWeight.Normal), face(FontWeight.Medium), face(FontWeight.SemiBold), face(FontWeight.Bold), face(FontWeight.ExtraBold),
+)
 
-private fun style(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontFamily = Familjen, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double = 0.0) =
+    TextStyle(fontFamily = Archivo, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing.sp)
 
 private val Type = Typography(
-    displayLarge = style(56, 60, FontWeight.Bold),
-    displayMedium = style(44, 48, FontWeight.Bold),
-    displaySmall = style(36, 40, FontWeight.Bold),
-    headlineLarge = style(32, 36, FontWeight.Bold),
-    headlineMedium = style(28, 32, FontWeight.Bold),
-    headlineSmall = style(24, 28, FontWeight.Bold),
-    titleLarge = style(22, 26, FontWeight.Bold),
-    titleMedium = style(18, 23, FontWeight.SemiBold),
-    titleSmall = style(16, 21, FontWeight.SemiBold),
-    bodyLarge = style(17, 24, FontWeight.Normal),
-    bodyMedium = style(15, 21, FontWeight.Normal),
-    bodySmall = style(14, 19, FontWeight.Normal),
-    labelLarge = style(16, 20, FontWeight.SemiBold),
-    labelMedium = style(14, 18, FontWeight.Medium),
-    labelSmall = style(13, 17, FontWeight.Medium),
+    displayLarge = style(104, 106, FontWeight.ExtraBold, -4.0),
+    displayMedium = style(60, 66, FontWeight.ExtraBold, -2.0),
+    displaySmall = style(38, 42, FontWeight.ExtraBold, -1.0),
+    headlineLarge = style(34, 38, FontWeight.Bold, -0.8),
+    headlineMedium = style(28, 33, FontWeight.Bold, -0.5),
+    headlineSmall = style(26, 31, FontWeight.Bold, -0.4),
+    titleLarge = style(22, 27, FontWeight.Bold),
+    titleMedium = style(20, 25, FontWeight.SemiBold),
+    titleSmall = style(18, 23, FontWeight.SemiBold),
+    bodyLarge = style(18, 26, FontWeight.Normal),
+    bodyMedium = style(16, 23, FontWeight.Normal),
+    bodySmall = style(16, 22, FontWeight.Normal),
+    labelLarge = style(17, 22, FontWeight.SemiBold),
+    labelMedium = style(16, 20, FontWeight.SemiBold),
+    labelSmall = style(14, 18, FontWeight.Medium),
 )
 
 private val Corners = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** One look in light and dark system modes: the colors carry meaning, so they don't change. */
 @Composable
 fun ScannerTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, shapes = Corners, content = content)
+    MaterialTheme(colorScheme = Colors, typography = Type, shapes = Corners, content = content)
 }

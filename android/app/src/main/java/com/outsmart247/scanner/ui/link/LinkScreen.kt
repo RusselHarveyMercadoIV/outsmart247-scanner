@@ -1,11 +1,25 @@
 package com.outsmart247.scanner.ui.link
 
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.graphics.Color
+import com.outsmart247.scanner.ui.common.BackButton
+import com.outsmart247.scanner.ui.common.BigButton
+import com.outsmart247.scanner.ui.common.Choices
+import com.outsmart247.scanner.ui.common.SearchField
+import com.outsmart247.scanner.ui.common.SystemBars
+import com.outsmart247.scanner.ui.theme.Green
+import com.outsmart247.scanner.ui.theme.Ink
+import com.outsmart247.scanner.ui.theme.RedDeep
+import com.outsmart247.scanner.ui.theme.Slate
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,23 +31,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +75,7 @@ import kotlinx.coroutines.launch
 
 data class LinkState(
     val barcode: String? = null,
-    /** chosen product; with a barcode set, the confirmation dialog is shown */
+    /** chosen product; with a barcode set, the link button is shown */
     val product: ProductEntity? = null,
     /** products that already have this barcode */
     val linkedTo: List<ProductEntity> = emptyList(),
@@ -115,13 +118,11 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
         }
     }
 
-    fun pick(p: ProductEntity) = state.update { it.copy(product = p, error = null) }
-
-    fun cancelPick() = state.update { if (it.busy) it else it.copy(product = null, error = null) }
+    fun pick(p: ProductEntity) = state.update { if (it.busy) it else it.copy(product = p, error = null) }
 
     fun rescan() = state.update { if (it.busy) it else it.copy(barcode = null, linkedTo = emptyList(), error = null) }
 
-    /** Called from the dialog, so every product in [LinkState.linkedTo] has been shown as a warning. */
+    /** Called from the panel, where every product in [LinkState.linkedTo] is shown as a warning. */
     fun confirm() {
         val s = state.value
         val p = s.product ?: return
@@ -163,7 +164,6 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
 }
 
 /** Link a barcode to a product: scan (or type) the barcode, choose the product, confirm. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, onBack: () -> Unit) {
     val vm: LinkViewModel = viewModel(factory = LinkViewModel.factory(container, barcode, productId))
@@ -173,61 +173,70 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
 
     LaunchedEffect(Unit) { container.hardwareScanner.codes.collect { vm.setBarcode(it) } }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("Link barcode") },
-            navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            },
-        )
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            val done = s.done
-            val code = s.barcode
-            when {
-                done != null -> DoneCard(done, onBack = onBack)
-                code == null -> BarcodeStep(s, onBarcode = vm::setBarcode)
-                else -> {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(code, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    if (s.linkedTo.isEmpty()) "Choose the product for this barcode"
-                                    else "Already on: " + s.linkedTo.joinToString("; ") { it.label() },
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            TextButton(onClick = vm::rescan) { Text("Rescan") }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { vm.query.value = it },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        placeholder = { Text("Product, brand or category") },
-singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    if (results.isEmpty() && query.isNotBlank()) {
-                        Text("No matches for \"$query\"", Modifier.padding(16.dp))
-                    }
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        items(results, key = { it.id }) { p ->
-                            ProductRow(p, Modifier.clickable { vm.pick(p) })
-                            HorizontalDivider()
-                        }
-                    }
+    val done = s.done
+    val code = s.barcode
+    SystemBars(lightIcons = done != null)
+    if (done != null) {
+        Column(
+            Modifier.fillMaxSize().background(Green).statusBarsPadding().navigationBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(64.dp))
+            Text("Barcode linked", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+            Text("$done. Saved to your sheet.", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+            Spacer(Modifier.weight(1f))
+            Choices(listOf("Done"), "Done", { it }, { onBack() }, on = Color.White, onText = Ink)
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding().imePadding().padding(top = 8.dp)) {
+        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton(onBack)
+            Spacer(Modifier.weight(1f))
+            if (code != null) TextButton(onClick = vm::rescan, enabled = !s.busy) { Text("Rescan") }
+        }
+        if (code == null) {
+            BarcodeStep(s, onBarcode = vm::setBarcode)
+        } else {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column {
+                    Text("Which product?", style = MaterialTheme.typography.headlineLarge)
+                    Text("Barcode $code", color = Slate)
                 }
+                SearchField(query, { vm.query.value = it })
             }
+            if (results.isEmpty() && query.isNotBlank()) Text("No matches for \"$query\"", Modifier.padding(horizontal = 24.dp), color = Slate)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
+                items(results, key = { it.id }) { p -> ProductRow(p, onClick = { vm.pick(p) }, selected = s.product?.id == p.id) }
+            }
+            s.product?.let { LinkPanel(s, it, onLink = vm::confirm) }
         }
     }
+}
 
-    val product = s.product
-    val code = s.barcode
-    if (product != null && code != null) ConfirmDialog(s, product, code, onConfirm = vm::confirm, onCancel = vm::cancelPick)
+/** What will be linked, anything to watch out for, and the button that does it. */
+@Composable
+private fun LinkPanel(s: LinkState, p: ProductEntity, onLink: () -> Unit) {
+    val already = s.linkedTo.any { it.identity() == p.identity() }
+    val others = s.linkedTo.filter { it.identity() != p.identity() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("${p.label()}, ${peso(p.price)}", style = MaterialTheme.typography.titleSmall)
+        if (already) {
+            Text("This product already has this barcode.", color = Green)
+        } else {
+            if (p.barcodes.isNotBlank()) Text("It already has ${p.barcodes}. The new barcode will be added.", color = Slate)
+            if (others.isNotEmpty()) Text(
+                "This barcode is also on " + others.joinToString("; ") { it.label() } + ". Scanning it will show all of them.",
+                color = RedDeep,
+            )
+        }
+        s.error?.let { Text(it, color = RedDeep) }
+        BigButton(
+            if (s.busy) "Linking" else if (others.isEmpty()) "Link barcode" else "Link anyway",
+            onLink, Modifier.fillMaxWidth(), enabled = !s.busy && !already,
+        )
+    }
 }
 
 @Composable
@@ -259,57 +268,11 @@ private fun BarcodeStep(s: LinkState, onBarcode: (String) -> Unit) {
             OutlinedTextField(
                 value = typed,
                 onValueChange = { typed = it },
-                label = { Text("Or type the barcode") },
+                label = { Text("Or type it") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = { onBarcode(typed) }, enabled = typed.isNotBlank()) { Text("Next") }
-        }
-    }
-}
-
-@Composable
-private fun ConfirmDialog(s: LinkState, p: ProductEntity, code: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    val already = s.linkedTo.any { it.identity() == p.identity() }
-    val others = s.linkedTo.filter { it.identity() != p.identity() }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(if (already) "Already linked" else "Link this barcode?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(code, style = MaterialTheme.typography.titleMedium)
-                Text("${p.label()}\n${p.category}, ${peso(p.price)}")
-                if (p.barcodes.isNotBlank() && !already) {
-                    Text("This product already has ${p.barcodes}. The new barcode will be added to it.", style = MaterialTheme.typography.bodySmall)
-                }
-                if (!already && others.isNotEmpty()) {
-                    Text(
-                        "Warning: this barcode is also on " + others.joinToString("; ") { it.label() } +
-                            ". Scanning it will show all of them.",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            if (!already) Button(onClick = onConfirm, enabled = !s.busy) { Text(if (others.isEmpty()) "Link" else "Link anyway") }
-        },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !s.busy) { Text(if (already) "OK" else "Cancel") } },
-    )
-}
-
-@Composable
-private fun DoneCard(message: String, onBack: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().padding(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(message, style = MaterialTheme.typography.titleMedium)
-            Text("Saved to your sheet.", style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onBack) { Text("Done") }
         }
     }
 }

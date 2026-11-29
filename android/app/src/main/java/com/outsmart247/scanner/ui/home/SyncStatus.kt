@@ -1,5 +1,8 @@
 package com.outsmart247.scanner.ui.home
 
+import com.outsmart247.scanner.ui.theme.Charcoal
+import com.outsmart247.scanner.ui.theme.GreenBright
+import com.outsmart247.scanner.ui.theme.Yellow
 import com.outsmart247.scanner.ui.common.Dot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
@@ -91,14 +94,14 @@ class SyncViewModel(private val c: AppContainer) : ViewModel() {
 @Composable
 fun SyncPill(state: SyncStatus, onClick: () -> Unit) {
     val ok = state.configured && state.error == null && state.failedUploads == 0
-    Surface(onClick = onClick, color = Color.Black.copy(alpha = 0.5f), contentColor = Color.White, shape = CircleShape) {
+    Surface(onClick = onClick, color = Charcoal.copy(alpha = 0.6f), contentColor = Color.White, shape = CircleShape) {
         Row(
             Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.syncing) CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
-            else Dot(if (ok) Color(0xFF6EE7A0) else Color(0xFFFF8A7A))
+            else Dot(if (ok) GreenBright else Yellow)
             Text(
                 when {
                     !state.configured -> "Not connected"
@@ -106,7 +109,7 @@ fun SyncPill(state: SyncStatus, onClick: () -> Unit) {
                     state.error != null -> "Sync problem"
                     state.pendingUploads > 0 -> "${state.pendingUploads} to upload"
                     state.lastSyncedAt == 0L -> "Not synced yet"
-                    else -> "${state.productCount} products"
+                    else -> "Sheet synced"
                 },
                 style = MaterialTheme.typography.labelMedium,
             )

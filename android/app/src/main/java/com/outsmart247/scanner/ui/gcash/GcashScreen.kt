@@ -1,7 +1,22 @@
 package com.outsmart247.scanner.ui.gcash
 
-import com.outsmart247.scanner.ui.common.Segments
-import com.outsmart247.scanner.ui.common.BottomBar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.outsmart247.scanner.ui.common.AmountInput
+import com.outsmart247.scanner.ui.common.BackButton
+import com.outsmart247.scanner.ui.common.Choices
+import com.outsmart247.scanner.ui.common.SheetShape
+import com.outsmart247.scanner.ui.theme.Green
+import com.outsmart247.scanner.ui.theme.GreenDeep
+import com.outsmart247.scanner.ui.theme.Ink
+import com.outsmart247.scanner.ui.theme.Slate
+import com.outsmart247.scanner.ui.theme.Yellow
 import com.outsmart247.scanner.ui.common.BigButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,21 +28,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +59,6 @@ import com.outsmart247.scanner.domain.plainText
 import kotlinx.coroutines.launch
 
 /** Log a GCash cash-in or cash-out. The app only records it; the transfer itself happens in GCash. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
     var type by rememberSaveable { mutableStateOf(GcashType.CASH_IN) }
@@ -72,66 +79,69 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
     val fee = feeText.let { if (it == null) suggested else parseMoney(it) }
     val valid = amount != null && fee != null && !(feePaid == FeePaid.DEDUCTED && fee > amount)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("GCash") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 160.dp)) },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding()) {
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Segments(GcashType.entries, type, { it.label }, { type = it; feePaid = FeePaid.optionsFor(it).first() })
-                OutlinedTextField(
-                    value = amountText, onValueChange = { amountText = it; feeText = null },
-                    label = { Text("Amount") }, prefix = { Text("₱", style = MaterialTheme.typography.displaySmall) },
-                    textStyle = MaterialTheme.typography.displaySmall, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
-                )
-                Field("Fee", feeText ?: if (suggested > 0) suggested.toLong().toString() else "", KeyboardType.Decimal) { feeText = it }
-                if (FeePaid.optionsFor(type).size > 1) {
-                    Segments(FeePaid.optionsFor(type), feePaid, { it.label }, { feePaid = it })
+    Box(Modifier.fillMaxSize().background(Green)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BackButton(onBack, color = GreenDeep, content = Color.White)
+                    Text("GCash", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 }
-                var details by rememberSaveable { mutableStateOf(false) }
-                if (details) {
-                    Field("Reference number", refNo, KeyboardType.Number) { refNo = it }
-                    Field("Customer number", customerNo, KeyboardType.Phone) { customerNo = it }
-                    Field("Notes", notes, KeyboardType.Text) { notes = it }
-                } else {
-                    TextButton(onClick = { details = true }) { Text("Add reference, number or notes") }
+                Choices(
+                    GcashType.entries, type, { it.label }, { type = it; feePaid = FeePaid.optionsFor(it).first() },
+                    on = Color.White, onText = Ink, off = GreenDeep, offText = Color.White,
+                )
+                Column {
+                    Text("Amount", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    AmountInput(amountText, { amountText = it; feeText = null }, "Amount", Color.White)
                 }
             }
-            BottomBar {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().weight(1f).clip(SheetShape).background(Color.White).navigationBarsPadding()) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (FeePaid.optionsFor(type).size > 1) Choices(FeePaid.optionsFor(type), feePaid, { it.label }, { feePaid = it })
+                    Field("Fee (₱)", feeText ?: if (suggested > 0) suggested.toLong().toString() else "", KeyboardType.Decimal) { feeText = it }
                     if (valid && amount != null && fee != null) {
                         val flows = Gcash.flows(type, feePaid, amount, fee)
-                        MoneyRow(if (flows.drawer >= 0) "Collect cash" else "Give cash", flows.drawer)
-                        MoneyRow(if (flows.wallet >= 0) "Receive in GCash" else "Send in GCash", flows.wallet)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (flows.wallet >= 0) "Receive in GCash" else "Send in GCash", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
+                            Text(peso(kotlin.math.abs(flows.wallet)), style = MaterialTheme.typography.titleLarge)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Yellow).padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(if (flows.drawer >= 0) "Collect cash" else "Give cash", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(peso(kotlin.math.abs(flows.drawer)), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                        }
                     }
-                    BigButton(
-                        "Record ${type.label.lowercase()}",
-                        onClick = {
-                            if (amount != null && fee != null) {
-                                val t = StoreTime.now()
-                                confirming = GcashRequest(
-                                    Ids.gcash(), t.date, t.time, type.label, amount, fee, feePaid.label,
-                                    refNo.trim(), customerNo.trim(), plainText(notes),
-                                )
-                            }
-                        },
-                        enabled = valid,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    var details by rememberSaveable { mutableStateOf(false) }
+                    if (details) {
+                        Field("Reference number", refNo, KeyboardType.Number) { refNo = it }
+                        Field("Customer number", customerNo, KeyboardType.Phone) { customerNo = it }
+                        Field("Notes", notes, KeyboardType.Text) { notes = it }
+                    } else {
+                        TextButton(onClick = { details = true }) { Text("Add reference or notes", color = Green) }
+                    }
                 }
+                BigButton(
+                    "Record ${type.label.lowercase()}",
+                    onClick = {
+                        if (amount != null && fee != null) {
+                            val t = StoreTime.now()
+                            confirming = GcashRequest(
+                                Ids.gcash(), t.date, t.time, type.label, amount, fee, feePaid.label,
+                                refNo.trim(), customerNo.trim(), plainText(notes),
+                            )
+                        }
+                    },
+                    enabled = valid, color = Green,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
     }
 
     confirming?.let { r ->
@@ -150,7 +160,7 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                Button(enabled = !saving, onClick = {
+                Button(enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = Green), onClick = {
                     saving = true
                     scope.launch {
                         val error = runCatching { container.outbox.enqueueGcash(r) }.exceptionOrNull()
@@ -165,14 +175,6 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirming = null }, enabled = !saving) { Text("Cancel") } },
         )
-    }
-}
-
-@Composable
-private fun MoneyRow(label: String, amount: Double) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Text(peso(kotlin.math.abs(amount)), style = MaterialTheme.typography.titleLarge)
     }
 }
 

@@ -1,5 +1,10 @@
 package com.outsmart247.scanner
 
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
+import com.outsmart247.scanner.ui.checkout.PayScreen
+import com.outsmart247.scanner.ui.checkout.PrintScreen
+import com.outsmart247.scanner.ui.common.SystemBars
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyCharacterMap
@@ -27,6 +32,8 @@ object Routes {
     const val SCAN = "scan"
     const val SEARCH = "search"
     const val CHECKOUT = "checkout"
+    const val PAY = "pay"
+    const val PRINT = "print"
     const val PICK = "pick"
     const val GCASH = "gcash"
     const val UPLOADS = "uploads"
@@ -43,16 +50,21 @@ object Routes {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         val container = (application as ScannerApp).container
         setContent {
             ScannerTheme {
                 val nav = rememberNavController()
                 NavHost(navController = nav, startDestination = Routes.SCAN) {
                     composable(Routes.SCAN) {
+                        SystemBars(lightIcons = true)
                         ScanScreen(container, onNavigate = { nav.navigate(it) { launchSingleTop = true } })
                     }
                     composable(Routes.SEARCH) {
+                        SystemBars(lightIcons = false)
                         SearchScreen(
                             container,
                             onBack = { nav.popBackStack() },
@@ -74,13 +86,35 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(Routes.CHECKOUT) {
+                        SystemBars(lightIcons = true)
                         CheckoutScreen(
                             container,
                             onNavigate = { nav.navigate(it) { launchSingleTop = true } },
                             onBack = { nav.popBackStack() },
                         )
                     }
+                    composable(Routes.PAY) {
+                        PayScreen(
+                            container,
+                            onBack = { nav.popBackStack(Routes.PAY, inclusive = true) },
+                            onDone = { nav.popBackStack(Routes.PAY, inclusive = true) },
+                        )
+                    }
+                    composable(Routes.PRINT) {
+                        SystemBars(lightIcons = false)
+                        PrintScreen(
+                            onBack = { nav.popBackStack(Routes.PRINT, inclusive = true) },
+                            onAdd = { line ->
+                                // a second tap during the closing animation must not add it twice
+                                if (nav.currentDestination?.route == Routes.PRINT) {
+                                    container.cart.add(line)
+                                    nav.navigate(Routes.CHECKOUT) { popUpTo(Routes.SCAN) }
+                                }
+                            },
+                        )
+                    }
                     composable(Routes.PICK) {
+                        SystemBars(lightIcons = false)
                         SearchScreen(
                             container,
                             onBack = { nav.popBackStack() },
@@ -94,9 +128,10 @@ class MainActivity : ComponentActivity() {
                             hint = "Tap a product to add it to the sale",
                         )
                     }
-                    composable(Routes.GCASH) { GcashScreen(container, onBack = { nav.popBackStack() }) }
-                    composable(Routes.UPLOADS) { UploadsScreen(container, onBack = { nav.popBackStack() }) }
+                    composable(Routes.GCASH) { SystemBars(lightIcons = true); GcashScreen(container, onBack = { nav.popBackStack() }) }
+                    composable(Routes.UPLOADS) { SystemBars(lightIcons = false); UploadsScreen(container, onBack = { nav.popBackStack() }) }
                     composable(Routes.SETTINGS) {
+                        SystemBars(lightIcons = false)
                         SettingsScreen(container, onBack = { nav.popBackStack() })
                     }
                 }
