@@ -1,5 +1,11 @@
 package com.outsmart247.scanner.ui.settings
 
+import com.outsmart247.scanner.ui.common.Cue
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,11 +76,13 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
                 val n = c.products.sync()
                 status.value = "Connected to \"${ping.sheetTitle}\" — $n products downloaded."
             } catch (e: ApiException) {
+                c.feedback.play(Cue.ERROR)
                 status.value = when (e.code) {
                     "UNAUTHORIZED" -> "Wrong API key."
                     else -> e.message
                 }
             } catch (e: Exception) {
+                c.feedback.play(Cue.ERROR)
                 status.value = "Couldn't reach the web app: ${e.message ?: "no connection"}"
             } finally {
                 busy.value = false
@@ -115,6 +123,12 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text("Sounds and vibration", style = MaterialTheme.typography.titleMedium)
+            val sounds by container.feedback.sounds.collectAsStateWithLifecycle()
+            val vibration by container.feedback.vibration.collectAsStateWithLifecycle()
+            SwitchRow("Sounds", sounds, container.feedback::setSounds)
+            SwitchRow("Vibration", vibration, container.feedback::setVibration)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Google Sheet connection", style = MaterialTheme.typography.titleMedium)
             Text(
                 if (AppSettings.hasBuiltInConnection)
@@ -166,5 +180,16 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(on, onCheckedChange = null)
     }
 }

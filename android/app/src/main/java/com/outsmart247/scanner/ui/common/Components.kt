@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.common
 
+import com.outsmart247.scanner.domain.Cart
 import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -76,11 +77,15 @@ fun SystemBars(lightIcons: Boolean) {
 @Composable
 fun BigButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Red,
+    /** Called when tapped while not [enabled]; the button still looks disabled. */
+    onBlocked: (() -> Unit)? = null,
 ) {
+    val cue = LocalFeedback.current
     Button(
-        onClick, modifier.heightIn(min = 68.dp), enabled = enabled, shape = MaterialTheme.shapes.large,
+        { if (enabled) { cue(Cue.CLICK); onClick() } else onBlocked?.invoke() },
+        modifier.heightIn(min = 68.dp), enabled = enabled || onBlocked != null, shape = MaterialTheme.shapes.large,
         colors = ButtonDefaults.buttonColors(
-            containerColor = color, contentColor = Color.White,
+            containerColor = if (enabled) color else Color(0xFFE3E5E8), contentColor = if (enabled) Color.White else Slate,
             disabledContainerColor = Color(0xFFE3E5E8), disabledContentColor = Slate,
         ),
     ) { Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
@@ -106,11 +111,12 @@ fun <T> Choices(
     options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
     on: Color = Ink, onText: Color = Color.White, off: Color = Mist, offText: Color = Ink,
 ) {
+    val cue = LocalFeedback.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val sel = o == selected
             Surface(
-                onClick = { onSelect(o) }, modifier = Modifier.weight(1f).semantics { this.selected = sel },
+                onClick = { cue(Cue.TICK); onSelect(o) }, modifier = Modifier.weight(1f).semantics { this.selected = sel },
                 shape = MaterialTheme.shapes.medium, color = if (sel) on else off, contentColor = if (sel) onText else offText,
             ) {
                 Box(Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
@@ -122,9 +128,15 @@ fun <T> Choices(
 }
 
 @Composable
-fun Stepper(qty: Int, what: String, onChange: (Int) -> Unit, big: Boolean = false, onTapNumber: (() -> Unit)? = null) {
+fun Stepper(qty: Int, what: String, onChange: (Int) -> Unit, big: Boolean = false, min: Int = 0, onTapNumber: (() -> Unit)? = null) {
+    val cue = LocalFeedback.current
+    fun change(to: Int) {
+        if (to < min || to > Cart.MAX_QTY) return
+        cue(if (to > qty) Cue.MORE else if (to == 0) Cue.REMOVED else Cue.LESS)
+        onChange(to)
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CircleButton(Icons.Filled.Remove, "One less $what", { onChange(qty - 1) }, size = if (big) 56.dp else 44.dp)
+        CircleButton(Icons.Filled.Remove, "One less $what", { change(qty - 1) }, size = if (big) 56.dp else 44.dp)
         val number: @Composable () -> Unit = {
             Text(
                 "$qty", Modifier.widthIn(min = if (big) 64.dp else 32.dp).padding(vertical = 10.dp), textAlign = TextAlign.Center,
@@ -133,7 +145,7 @@ fun Stepper(qty: Int, what: String, onChange: (Int) -> Unit, big: Boolean = fals
         }
         if (onTapNumber == null) number()
         else Surface(onClick = onTapNumber, color = Color.Transparent, shape = MaterialTheme.shapes.extraSmall) { number() }
-        CircleButton(Icons.Filled.Add, "One more $what", { onChange(qty + 1) }, size = if (big) 56.dp else 44.dp)
+        CircleButton(Icons.Filled.Add, "One more $what", { change(qty + 1) }, size = if (big) 56.dp else 44.dp)
     }
 }
 

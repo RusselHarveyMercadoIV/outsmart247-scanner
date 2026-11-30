@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.gcash
 
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -109,6 +110,7 @@ fun SettlementScreen(container: AppContainer, onBack: () -> Unit) {
                         items(open) { item ->
                             ItemRow(item, item.id in picked) {
                                 if (!busy) {
+                                    container.feedback.play(Cue.TICK)
                                     picked = if (item.id in picked) picked - item.id else picked + item.id
                                     val now = open.filter { it.id in picked }
                                     amountText = if (now.isEmpty()) "" else plain(kotlin.math.abs(Settlement.net(now)))
@@ -186,6 +188,7 @@ fun SettlementScreen(container: AppContainer, onBack: () -> Unit) {
                         } catch (e: Exception) {
                             e
                         }
+                        container.feedback.play(if (failure == null) Cue.SALE else Cue.ERROR)
                         // Reload either way: after a lost reply, the list shows whether it was recorded.
                         load()
                         snackbar.showSnackbar(

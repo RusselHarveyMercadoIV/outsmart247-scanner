@@ -73,7 +73,7 @@ fun PrintScreen(onBack: () -> Unit, onAdd: (CartLine) -> Unit) {
             Choices(PaperSize.entries, size, { it.label }, { size = it })
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Pages", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Stepper(pages, "page", { pages = it.coerceIn(1, Cart.MAX_QTY) }, big = true, onTapNumber = { typing = true })
+                Stepper(pages, "page", { pages = it.coerceIn(1, Cart.MAX_QTY) }, big = true, min = 1, onTapNumber = { typing = true })
             }
             BigButton("Add to sale", modifier = Modifier.fillMaxWidth(), onClick = {
                 val line = serviceLine(type, size)

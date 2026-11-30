@@ -145,15 +145,15 @@ fun TerminalScreen(container: AppContainer, onBack: () -> Unit, onSale: () -> Un
                         saving = true
                         scope.launch {
                             runCatching { container.cart.completeTerminal(charged, plainText(refNo)) }
-                                .onSuccess { if (it != null) savedTotal = it.total }
-                                .onFailure { error = "Sale not saved: ${it.message}" }
+                                .onSuccess { if (it != null) { container.feedback.play(Cue.APPROVED); savedTotal = it.total } }
+                                .onFailure { container.feedback.play(Cue.ERROR); error = "Sale not saved: ${it.message}" }
                             saving = false
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(), enabled = !saving && cart.lines.isNotEmpty(), color = Green,
             )
-            TextButton(onSale, Modifier.fillMaxWidth(), enabled = !saving) { Text("Declined, back to sale", color = RedDeep) }
+            TextButton({ container.feedback.play(Cue.REMOVED); onSale() }, Modifier.fillMaxWidth(), enabled = !saving) { Text("Declined, back to sale", color = RedDeep) }
         }
     }
 }

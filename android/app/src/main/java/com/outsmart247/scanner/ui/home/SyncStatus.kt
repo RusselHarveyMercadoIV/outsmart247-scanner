@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.home
 
+import com.outsmart247.scanner.ui.common.Cue
 import com.outsmart247.scanner.ui.theme.Charcoal
 import com.outsmart247.scanner.ui.theme.GreenBright
 import com.outsmart247.scanner.ui.theme.Yellow
@@ -76,8 +77,10 @@ class SyncViewModel(private val c: AppContainer) : ViewModel() {
                     if (flush.remaining > 0) append(" — ${flush.remaining} still waiting")
                 })
             } catch (e: ApiException) {
+                if (!quiet) c.feedback.play(Cue.ERROR)
                 error.value = e.message ?: e.code
             } catch (e: Exception) {
+                if (!quiet) c.feedback.play(Cue.ERROR)
                 error.value = "Sync failed: ${e.message ?: "no connection"}"
             } finally {
                 syncing.value = false

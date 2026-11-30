@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.checkout
 
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -129,8 +130,8 @@ fun PayScreen(container: AppContainer, onBack: () -> Unit, onDone: () -> Unit) {
                     saving = true
                     scope.launch {
                         runCatching { container.cart.complete(cash) }
-                            .onSuccess { sale -> if (sale != null) { savedCash = cash; savedTotal = sale.total } }
-                            .onFailure { error = "Sale not saved: ${it.message}" }
+                            .onSuccess { sale -> if (sale != null) { container.feedback.play(Cue.SALE); savedCash = cash; savedTotal = sale.total } }
+                            .onFailure { container.feedback.play(Cue.ERROR); error = "Sale not saved: ${it.message}" }
                         saving = false
                     }
                 }
@@ -138,6 +139,7 @@ fun PayScreen(container: AppContainer, onBack: () -> Unit, onDone: () -> Unit) {
             enabled = valid && !saving && cart.lines.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             color = Red,
+            onBlocked = if (!valid && !saving) ({ container.feedback.play(Cue.ERROR) }) else null,
         )
     }
 }

@@ -1,12 +1,5 @@
 package com.outsmart247.scanner.ui.scan
 
-import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
@@ -112,24 +105,4 @@ fun CameraScanner(
     }
 
     AndroidView(factory = { previewView }, modifier = modifier)
-}
-
-/** Short beep + vibration for a successful (or failed) scan. */
-class ScanFeedback(context: Context) {
-    private val tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
-    private val vibrator: Vibrator? =
-        if (Build.VERSION.SDK_INT >= 31) (context.getSystemService(VibratorManager::class.java))?.defaultVibrator
-        else @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
-
-    fun success() {
-        tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
-        vibrator?.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-
-    fun notFound() {
-        tone?.startTone(ToneGenerator.TONE_PROP_NACK, 250)
-        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
-    }
-
-    fun release() = tone?.release()
 }

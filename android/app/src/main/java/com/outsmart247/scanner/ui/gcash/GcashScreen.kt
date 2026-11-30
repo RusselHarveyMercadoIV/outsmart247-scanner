@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.gcash
 
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -174,6 +175,7 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
                     saving = true
                     scope.launch {
                         val error = runCatching { container.outbox.enqueueGcash(r) }.exceptionOrNull()
+                        container.feedback.play(if (error == null) Cue.SAVED else Cue.ERROR)
                         saving = false
                         confirming = null
                         if (error == null) {

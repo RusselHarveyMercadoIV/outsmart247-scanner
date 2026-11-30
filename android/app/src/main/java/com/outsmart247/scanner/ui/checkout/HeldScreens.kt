@@ -54,7 +54,7 @@ fun HoldScreen(container: AppContainer, onBack: () -> Unit) {
             )
             Text("Not a sale yet. Nothing goes to your sheet until it is paid.", style = MaterialTheme.typography.bodyMedium, color = Slate)
             BigButton(
-                "Save", onClick = { if (container.cart.hold(name)) onBack() },
+                "Save", onClick = { if (container.cart.hold(name)) { container.feedback.play(Cue.SAVED); onBack() } },
                 modifier = Modifier.fillMaxWidth(), enabled = cart.lines.isNotEmpty(),
             )
         }
@@ -71,7 +71,7 @@ fun HeldScreen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     fun finish(sale: HeldSale, with: Cart) {
-        container.cart.resume(sale, with)
+        if (container.cart.resume(sale, with)) container.feedback.play(Cue.SAVED)
         onBack()
     }
 
@@ -158,7 +158,7 @@ fun HeldScreen(container: AppContainer, onBack: () -> Unit) {
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${sale.cart.name}?") },
             text = { Text("Its items will be lost. Nothing is recorded as sold.") },
-            confirmButton = { Button({ deleting = null; container.cart.deleteHeld(sale) }) { Text("Delete") } },
+            confirmButton = { Button({ deleting = null; container.cart.deleteHeld(sale); container.feedback.play(Cue.REMOVED) }) { Text("Delete") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Keep") } },
         )
     }

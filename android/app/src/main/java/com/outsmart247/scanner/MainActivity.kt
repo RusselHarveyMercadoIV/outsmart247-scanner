@@ -1,5 +1,13 @@
 package com.outsmart247.scanner
 
+import com.outsmart247.scanner.ui.common.LocalFeedback
+import com.outsmart247.scanner.ui.common.Cue
+import com.outsmart247.scanner.data.UpdateState
+import androidx.compose.runtime.CompositionLocalProvider
+import android.media.AudioManager
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import android.graphics.Color
 import androidx.activity.SystemBarStyle
 import com.outsmart247.scanner.ui.checkout.PayScreen
@@ -65,8 +73,13 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         val container = (application as ScannerApp).container
+        volumeControlStream = AudioManager.STREAM_MUSIC // the volume keys set how loud the app's sounds are
+        lifecycleScope.launch {
+            container.updater.state.map { it is UpdateState.ReadyToInstall }.distinctUntilChanged().drop(1)
+                .collect { if (it) container.feedback.play(Cue.SAVED) }
+        }
         setContent {
-            ScannerTheme {
+            CompositionLocalProvider(LocalFeedback provides container.feedback::play) { ScannerTheme {
                 val nav = rememberNavController()
                 NavHost(navController = nav, startDestination = Routes.SCAN) {
                     composable(Routes.SCAN) {
@@ -143,6 +156,7 @@ class MainActivity : ComponentActivity() {
                                 // a second tap during the closing animation must not add it twice
                                 if (nav.currentDestination?.route == Routes.PRINT) {
                                     container.cart.add(line)
+                                    container.feedback.play(Cue.SCAN)
                                     nav.navigate(Routes.CHECKOUT) { popUpTo(Routes.SCAN) }
                                 }
                             },
@@ -157,6 +171,7 @@ class MainActivity : ComponentActivity() {
                                 // a second tap during the closing animation must not add it twice
                                 if (nav.currentDestination?.route == Routes.PICK) {
                                     container.cart.add(p)
+                                    if (p.price != null) container.feedback.play(Cue.MORE)
                                     nav.popBackStack()
                                 }
                             },
@@ -171,7 +186,7 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(container, onBack = { nav.popBackStack() })
                     }
                 }
-            }
+            } }
         }
     }
 
@@ -187,10 +202,16 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val container = (application as ScannerApp).container
+        container.feedback.active = true
         lifecycleScope.launch {
             val last = container.settings.current().lastSyncedAt
             if (System.currentTimeMillis() - last > SyncScheduler.STALE_MS) container.sync.syncSoon()
             container.updater.check()
         }
+    }
+
+    override fun onStop() {
+        (application as ScannerApp).container.feedback.active = false
+        super.onStop()
     }
 }

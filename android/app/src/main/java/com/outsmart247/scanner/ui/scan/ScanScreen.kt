@@ -1,5 +1,7 @@
 package com.outsmart247.scanner.ui.scan
 
+import com.outsmart247.scanner.ui.common.LocalFeedback
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -64,7 +66,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +91,6 @@ import com.outsmart247.scanner.ui.home.SyncNotice
 import com.outsmart247.scanner.ui.home.SyncPill
 import com.outsmart247.scanner.ui.home.SyncViewModel
 import com.outsmart247.scanner.ui.home.UpdateBanner
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -102,14 +102,12 @@ sealed interface ScanResult {
 
 class ScanViewModel(private val c: AppContainer) : ViewModel() {
     val result = MutableStateFlow<ScanResult?>(null)
-    /** true = found, false = not found (for the beep) */
-    val feedback = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
 
     fun onBarcode(code: String) {
         viewModelScope.launch {
             val matches = c.products.findByBarcode(code)
             result.value = if (matches.isEmpty()) ScanResult.NotFound(code) else ScanResult.Found(code, matches)
-            feedback.emit(matches.isNotEmpty())
+            c.feedback.play(if (matches.size == 1) Cue.SCAN else Cue.UNKNOWN)
         }
     }
 
@@ -149,9 +147,6 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     LaunchedEffect(Unit) { if (!hasCamera) askCamera.launch(Manifest.permission.CAMERA) }
 
-    val beeper = remember { ScanFeedback(context) }
-    DisposableEffect(Unit) { onDispose { beeper.release() } }
-    LaunchedEffect(Unit) { vm.feedback.collect { if (it) beeper.success() else beeper.notFound() } }
     LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(Unit) { syncVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -220,6 +215,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
                             if (i > 0) HorizontalDivider()
                             Price(p, onClose = if (i == 0) vm::clear else null) {
                                 vm.clear()
+                                if (p.price != null) container.feedback.play(Cue.MORE)
                                 container.cart.add(p)
                                 onNavigate(Routes.CHECKOUT)
                             }
@@ -235,6 +231,7 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
 
 @Composable
 private fun HomeActions(sale: String, onNavigate: (String) -> Unit) {
+    val cue = LocalFeedback.current
     Surface(onClick = { onNavigate(Routes.SEARCH) }, color = Mist, contentColor = Slate, shape = CircleShape) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp),
@@ -244,7 +241,7 @@ private fun HomeActions(sale: String, onNavigate: (String) -> Unit) {
             Text("Search products", style = MaterialTheme.typography.bodyLarge)
         }
     }
-    Surface(onClick = { onNavigate(Routes.CHECKOUT) }, color = Red, contentColor = Color.White, shape = MaterialTheme.shapes.large) {
+    Surface(onClick = { cue(Cue.CLICK); onNavigate(Routes.CHECKOUT) }, color = Red, contentColor = Color.White, shape = MaterialTheme.shapes.large) {
         Row(Modifier.fillMaxWidth().heightIn(min = 104.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(sale, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
             Icon(Icons.Outlined.ShoppingCart, contentDescription = null, modifier = Modifier.size(42.dp))
@@ -258,7 +255,8 @@ private fun HomeActions(sale: String, onNavigate: (String) -> Unit) {
 
 @Composable
 private fun Tile(label: String, icon: ImageVector, color: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier, color = color, contentColor = content, shape = MaterialTheme.shapes.large) {
+    val cue = LocalFeedback.current
+    Surface(onClick = { cue(Cue.CLICK); onClick() }, modifier = modifier, color = color, contentColor = content, shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.heightIn(min = 116.dp).padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.SpaceBetween,

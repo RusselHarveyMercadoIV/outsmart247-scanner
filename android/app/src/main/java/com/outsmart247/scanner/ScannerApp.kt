@@ -1,5 +1,6 @@
 package com.outsmart247.scanner
 
+import com.outsmart247.scanner.ui.common.Feedback
 import android.app.Application
 import com.outsmart247.scanner.data.CartStore
 import com.outsmart247.scanner.data.OutboxRepository
@@ -22,6 +23,7 @@ class AppContainer(app: Application) {
     val outbox = OutboxRepository(api, db, settings, onEnqueued = sync::uploadSoon)
     val settlement = SettlementRepository(api, settings, outbox)
     val cart = CartStore(app, outbox)
+    val feedback = Feedback(app)
     val hardwareScanner = HardwareScanner()
 }
 

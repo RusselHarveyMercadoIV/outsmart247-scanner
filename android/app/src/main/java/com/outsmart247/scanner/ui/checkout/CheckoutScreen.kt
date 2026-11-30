@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.checkout
 
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.outlined.Delete
@@ -59,7 +60,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +82,6 @@ import com.outsmart247.scanner.domain.CartLine
 import com.outsmart247.scanner.domain.parseMoney
 import com.outsmart247.scanner.domain.peso
 import com.outsmart247.scanner.ui.scan.CameraScanner
-import com.outsmart247.scanner.ui.scan.ScanFeedback
 import com.outsmart247.scanner.ui.search.ProductRow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.merge
@@ -92,6 +91,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val store = container.cart
+    val cue = container.feedback::play
     val cart by store.cart.collectAsStateWithLifecycle()
     val held by store.held.collectAsStateWithLifecycle()
     val shortScreen = LocalConfiguration.current.screenHeightDp < 720
@@ -108,8 +108,6 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
-    val beeper = remember { ScanFeedback(context) }
-    DisposableEffect(Unit) { onDispose { beeper.release() } }
 
     // Don't add items behind an open dialog.
     val dialogOpen = choices.isNotEmpty() || editing != null || clearing || needsPrice != null
@@ -120,15 +118,15 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
             val found = container.products.findByBarcode(code)
             when (found.size) {
                 0 -> {
-                    beeper.notFound()
+                    cue(Cue.UNKNOWN)
                     scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
                         val r = snackbar.showSnackbar("$code isn't in the sheet", actionLabel = "Link", withDismissAction = true, duration = SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) onNavigate(Routes.link(barcode = code))
                     }
                 }
-                1 -> { store.add(found[0]); beeper.success() }
-                else -> { choices = found; beeper.success() }
+                1 -> { store.add(found[0]); cue(Cue.SCAN) }
+                else -> { choices = found; cue(Cue.UNKNOWN) }
             }
         }
     }
@@ -190,7 +188,7 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                 }
                 val ready = cart.lines.isNotEmpty()
                 if (ready) Surface(
-                    onClick = { onNavigate(Routes.HOLD) }, modifier = Modifier.fillMaxWidth(),
+                    onClick = { cue(Cue.CLICK); onNavigate(Routes.HOLD) }, modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium, color = YellowSoft, contentColor = Ink,
                 ) {
                     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
@@ -205,7 +203,7 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                 }
                 val canPay = ready && (!terminal || cart.total > 0)
                 Surface(
-                    onClick = { onNavigate(if (terminal) Routes.INVOICE else Routes.PAY) }, enabled = canPay, shape = MaterialTheme.shapes.extraLarge,
+                    onClick = { cue(Cue.CLICK); onNavigate(if (terminal) Routes.INVOICE else Routes.PAY) }, enabled = canPay, shape = MaterialTheme.shapes.extraLarge,
                     color = if (!canPay) Mist else if (terminal) Green else Red, contentColor = if (canPay) Color.White else Slate,
                 ) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -223,7 +221,7 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
         title = { Text("Which product?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                choices.forEach { p -> ProductRow(p, onClick = { choices = emptyList(); store.add(p) }) }
+                choices.forEach { p -> ProductRow(p, onClick = { choices = emptyList(); store.add(p); if (p.price != null) cue(Cue.MORE) }) }
             }
         },
         confirmButton = {},
@@ -231,17 +229,22 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
     )
     needsPrice?.let { p ->
         NumberDialog("No price in the sheet", "${p.product} ${p.size}".trim(), "Price", "", decimal = true, "Add",
-            onDismiss = { store.needsPrice.value = null }) { v -> store.needsPrice.value = null; store.add(p, v) }
+            onDismiss = { store.needsPrice.value = null }) { v -> store.needsPrice.value = null; store.add(p, v); cue(Cue.MORE) }
     }
     editing?.let { line ->
         NumberDialog("Quantity", line.product, "Quantity (0 removes it)", "${line.qty}", decimal = false, "Set",
-            onDismiss = { editing = null }) { v -> editing = null; store.setQty(line, v.toInt()) }
+            onDismiss = { editing = null }) { v -> 
+                val to = v.toInt()
+                editing = null
+                if (to != line.qty) cue(if (to > line.qty) Cue.MORE else if (to == 0) Cue.REMOVED else Cue.LESS)
+                store.setQty(line, to)
+            }
     }
     if (clearing) AlertDialog(
         onDismissRequest = { clearing = false },
         title = { Text("Clear this sale?") },
         text = { Text("All items will be removed. Nothing is recorded.") },
-        confirmButton = { Button(onClick = { clearing = false; store.clear() }) { Text("Clear") } },
+        confirmButton = { Button(onClick = { clearing = false; store.clear(); cue(Cue.REMOVED) }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Keep") } },
     )
 }

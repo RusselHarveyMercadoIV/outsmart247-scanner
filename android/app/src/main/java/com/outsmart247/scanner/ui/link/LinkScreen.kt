@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.ui.link
 
+import com.outsmart247.scanner.ui.common.Cue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -100,18 +101,20 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
                 val p = c.products.byId(productId)
                 state.update { it.copy(product = p) }
             }
-            if (barcode != null) setBarcode(barcode)
+            if (barcode != null) setBarcode(barcode, quiet = true)
         }
     }
 
-    fun setBarcode(raw: String) {
+    fun setBarcode(raw: String, quiet: Boolean = false) {
         val s = state.value
         if (s.barcode != null || s.done != null) return // already holding one; ignore further camera reads
         val code = linkableBarcode(raw)
         if (code == null) {
+            if (s.error == null) c.feedback.play(Cue.ERROR)
             state.update { it.copy(error = "That isn't a product barcode.") }
             return
         }
+        if (!quiet) c.feedback.play(Cue.SCAN)
         viewModelScope.launch {
             val linked = c.products.findByBarcode(code)
             state.update { if (it.barcode != null) it else it.copy(barcode = code, linkedTo = linked, error = null) }
@@ -139,6 +142,7 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
                     val shown = s.linkedTo.map { it.identity() }.toSet()
                     if (conflicts.isEmpty() || conflicts.any { it.identity() !in shown }) {
                         // The sheet knows about products this phone hasn't synced: show them and ask again.
+                        c.feedback.play(Cue.ERROR)
                         state.update { it.copy(busy = false, linkedTo = conflicts, error = e.message) }
                         return@launch
                     }
@@ -146,12 +150,15 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
                 }
                 if (res.row != p.row) c.sync.syncSoon() // rows moved in the sheet; refresh the local copy
                 val message = if (res.alreadyLinked) "$code was already linked to ${p.label()}" else "Linked $code to ${p.label()}"
+                c.feedback.play(Cue.SAVED)
                 state.value = LinkState(done = message)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
+                c.feedback.play(Cue.ERROR)
                 state.update { it.copy(busy = false, error = e.message ?: e.code) }
             } catch (e: Exception) {
+                c.feedback.play(Cue.ERROR)
                 state.update { it.copy(busy = false, error = "Couldn't confirm the link. Check your internet and try again.") }
             }
         }
@@ -197,7 +204,7 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
             if (code != null) TextButton(onClick = vm::rescan, enabled = !s.busy) { Text("Rescan") }
         }
         if (code == null) {
-            BarcodeStep(s, onBarcode = vm::setBarcode)
+            BarcodeStep(s, onBarcode = { vm.setBarcode(it) })
         } else {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column {
