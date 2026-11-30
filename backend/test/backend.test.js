@@ -78,6 +78,9 @@ function load() {
     getName: () => 'Convenience Store Price List',
     getSpreadsheetTimeZone: () => 'Asia/Manila',
     getSheets: () => sheets,
+    createTextFinder: (text) => ({ findAll: () => sheets.flatMap((sh) => sh.data.flatMap((line, r) => line.flatMap((v, c) =>
+      (String(v ?? '').toLowerCase().includes(text.toLowerCase())
+        ? [{ getSheet: () => sh, getRow: () => r + 1, getColumn: () => c + 1 }] : [])))) }),
     getSheetByName: (n) => sheets.find((s) => s.getName() === n) || null,
   };
   const props = { SHEET_ID: 'sheet-id', API_KEY: 'secret' };
@@ -176,6 +179,26 @@ test('linkBarcode appends to the cell and detects conflicts', () => {
   const forced = call({ ...target, barcode: '8992760223022', force: true });
   assert.deepEqual(forced.barcodes, ['4800092661167', '8992760223022']);
   assert.equal(sheet('Snacks').data[5][10], '4800092661167, 8992760223022');
+});
+
+test('linkBarcode only counts the whole code, in the Barcode column, as a conflict', () => {
+  const { call, sheet } = load();
+  const target = { action: 'linkBarcode', category: 'Snacks', row: 6, product: 'Choco Mucho Dark', brand: 'Choco Mucho', size: 'Per piece (pack of 10)' };
+  sheet('Snacks').data[4][9] = '7777777';                // a note
+  sheet('Sales').data[1][3] = '7777777';                 // another tab
+  sheet('Snacks').data[6][10] = '17777777';              // part of a longer code
+  assert.equal(call({ ...target, barcode: '7777777' }).ok, true);
+  const shared = call({ ...target, barcode: '4806510050513' }); // second code in its cell
+  assert.deepEqual(shared.conflicts.map((p) => [p.category, p.row]), [['Snacks', 9]]);
+});
+
+test('linkBarcode sent twice is linked once', () => {
+  const { call, sheet } = load();
+  const req = { action: 'linkBarcode', category: 'Snacks', row: 6, product: 'Choco Mucho Dark', brand: 'Choco Mucho',
+    size: 'Per piece (pack of 10)', barcode: '4800092661167' };
+  call(req);
+  assert.equal(call(req).alreadyLinked, true);
+  assert.equal(sheet('Snacks').data[5][10], '4800092661167');
 });
 
 test('linkBarcode finds the product when its row moved', () => {

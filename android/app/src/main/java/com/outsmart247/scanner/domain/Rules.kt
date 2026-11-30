@@ -19,6 +19,8 @@ object Ids {
 
     fun settlement(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("P", nowMs, random)
 
+    fun link(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("L", nowMs, random)
+
     private fun make(prefix: String, nowMs: Long, random: Random): String {
         val suffix = (1..3).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
         return prefix + nowMs.toString(36).uppercase() + suffix

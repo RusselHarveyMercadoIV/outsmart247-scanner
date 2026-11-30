@@ -58,7 +58,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.local.ProductEntity
-import com.outsmart247.scanner.data.remote.ApiException
 import com.outsmart247.scanner.domain.linkableBarcode
 import com.outsmart247.scanner.domain.peso
 import com.outsmart247.scanner.ui.scan.CameraScanner
@@ -134,32 +133,15 @@ class LinkViewModel(private val c: AppContainer, barcode: String?, productId: St
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             try {
-                val res = try {
-                    c.products.linkBarcode(p, code)
-                } catch (e: ApiException) {
-                    if (e.code != "BARCODE_IN_USE") throw e
-                    val conflicts = c.products.conflictsIn(e)
-                    val shown = s.linkedTo.map { it.identity() }.toSet()
-                    if (conflicts.isEmpty() || conflicts.any { it.identity() !in shown }) {
-                        // The sheet knows about products this phone hasn't synced: show them and ask again.
-                        c.feedback.play(Cue.ERROR)
-                        state.update { it.copy(busy = false, linkedTo = conflicts, error = e.message) }
-                        return@launch
-                    }
-                    c.products.linkBarcode(p, code, force = true)
-                }
-                if (res.row != p.row) c.sync.syncSoon() // rows moved in the sheet; refresh the local copy
-                val message = if (res.alreadyLinked) "$code was already linked to ${p.label()}" else "Linked $code to ${p.label()}"
+                // Other products with this barcode were shown as a warning, so the sheet needn't refuse it for them.
+                c.products.linkBarcode(p, code, force = s.linkedTo.any { it.identity() != p.identity() })
                 c.feedback.play(Cue.SAVED)
-                state.value = LinkState(done = message)
+                state.value = LinkState(done = "Linked $code to ${p.label()}")
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ApiException) {
-                c.feedback.play(Cue.ERROR)
-                state.update { it.copy(busy = false, error = e.message ?: e.code) }
             } catch (e: Exception) {
                 c.feedback.play(Cue.ERROR)
-                state.update { it.copy(busy = false, error = "Couldn't confirm the link. Check your internet and try again.") }
+                state.update { it.copy(busy = false, error = "Not linked: ${e.message}") }
             }
         }
     }
@@ -191,7 +173,7 @@ fun LinkScreen(container: AppContainer, barcode: String?, productId: String?, on
             Spacer(Modifier.weight(1f))
             Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(64.dp))
             Text("Barcode linked", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-            Text("$done. Saved to your sheet.", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+            Text("$done. It scans now, and your sheet updates shortly.", style = MaterialTheme.typography.bodyLarge, color = Color.White)
             Spacer(Modifier.weight(1f))
             Choices(listOf("Done"), "Done", { it }, { onBack() }, on = Color.White, onText = Ink)
         }

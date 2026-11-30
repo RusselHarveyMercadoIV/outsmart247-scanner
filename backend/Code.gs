@@ -124,22 +124,38 @@ function products_() {
     var values = sh.getRange(HEADER_ROW + 1, 1, last - HEADER_ROW, cols.width).getValues();
     for (var i = 0; i < values.length; i++) {
       var r = values[i];
-      var name = str_(r[cols.product]);
-      if (!name) continue;
-      products.push({
-        category: sh.getName(),
-        row: HEADER_ROW + 1 + i,
-        product: name,
-        brand: str_(r[cols.brand]),
-        size: str_(r[cols.size]),
-        qty: num_(r[cols.qty]),
-        price: num_(r[cols.price]),
-        notes: cols.notes >= 0 ? str_(r[cols.notes]) : '',
-        barcodes: splitBarcodes_(r[cols.barcode])
-      });
+      if (str_(r[cols.product])) products.push(product_(sh, cols, HEADER_ROW + 1 + i, r));
     }
   });
   return { ok: true, categories: categories, products: products, syncedAt: new Date().toISOString() };
+}
+
+function product_(sh, cols, row, r) {
+  return {
+    category: sh.getName(),
+    row: row,
+    product: str_(r[cols.product]),
+    brand: str_(r[cols.brand]),
+    size: str_(r[cols.size]),
+    qty: num_(r[cols.qty]),
+    price: num_(r[cols.price]),
+    notes: cols.notes >= 0 ? str_(r[cols.notes]) : '',
+    barcodes: splitBarcodes_(r[cols.barcode])
+  };
+}
+
+/** Products that have this barcode. One search of the spreadsheet, instead of reading every category tab. */
+function productsWithBarcode_(ss, barcode) {
+  var colsOf = {}, found = [];
+  ss.createTextFinder(barcode).findAll().forEach(function (cell) {
+    var sh = cell.getSheet(), name = sh.getName(), row = cell.getRow();
+    if (!Object.prototype.hasOwnProperty.call(colsOf, name)) colsOf[name] = categoryColumns_(sh);
+    var cols = colsOf[name];
+    if (!cols || row <= HEADER_ROW || cell.getColumn() !== cols.barcode + 1) return;
+    var p = product_(sh, cols, row, sh.getRange(row, 1, 1, cols.width).getValues()[0]);
+    if (p.product && p.barcodes.indexOf(barcode) >= 0) found.push(p); // not just part of a longer code
+  });
+  return found;
 }
 
 /**
@@ -161,11 +177,15 @@ function linkBarcode_(req) {
     var row = findProductRow_(sh, cols, req);
     if (!row) throw err_('NOT_FOUND', 'Product not found on ' + req.category + ': ' + req.product);
 
-    var conflicts = products_().products.filter(function (p) {
-      return p.barcodes.indexOf(barcode) >= 0 && !(p.category === req.category && p.row === row);
-    });
-    if (conflicts.length && !req.force) {
-      return { ok: false, error: 'BARCODE_IN_USE', message: 'Barcode is already linked to another product.', conflicts: conflicts };
+    // A forced link is made whatever other products have the barcode, so there is nothing to look up.
+    if (!req.force) {
+      var conflicts = productsWithBarcode_(ss, barcode).filter(function (p) {
+        return !(p.category === req.category && p.row === row);
+      });
+      if (conflicts.length) {
+        return { ok: false, error: 'BARCODE_IN_USE', message: 'Barcode is already linked to ' +
+          conflicts.map(function (p) { return p.product; }).join(', ') + '.', conflicts: conflicts };
+      }
     }
 
     var cell = sh.getRange(row, cols.barcode + 1);

@@ -30,7 +30,7 @@ data class Endpoint(val url: String, val key: String) {
 /** The backend answered with ok=false. [code] is e.g. UNAUTHORIZED, BAD_REQUEST, BARCODE_IN_USE. */
 class ApiException(val code: String, message: String, val body: JsonObject? = null) : Exception(message) {
     /** Errors that will never succeed on retry (a wrong key is fixable in Settings, so it isn't one; as opposed to BUSY / network trouble). */
-    val isPermanent get() = code in setOf("BAD_REQUEST", "NOT_FOUND", "UNKNOWN_ACTION")
+    val isPermanent get() = code in setOf("BAD_REQUEST", "NOT_FOUND", "UNKNOWN_ACTION", "BARCODE_IN_USE")
 }
 
 @Serializable
@@ -107,10 +107,7 @@ data class LinkBarcodeRequest(
 )
 
 @Serializable
-data class LinkBarcodeResult(val alreadyLinked: Boolean = false, val row: Int = 0, val barcodes: List<String> = emptyList())
-
-@Serializable
-data class WriteResult(val duplicate: Boolean = false)
+data class WriteResult(val duplicate: Boolean = false, val row: Int = 0)
 
 class SheetApi(private val client: OkHttpClient = defaultClient()) {
 
@@ -119,9 +116,6 @@ class SheetApi(private val client: OkHttpClient = defaultClient()) {
     suspend fun ping(ep: Endpoint): PingResult = call(ep, "ping", null, PingResult.serializer())
 
     suspend fun products(ep: Endpoint): ProductsResult = call(ep, "products", null, ProductsResult.serializer())
-
-    suspend fun linkBarcode(ep: Endpoint, req: LinkBarcodeRequest): LinkBarcodeResult =
-        call(ep, "linkBarcode", json.encodeToJsonElement(req).jsonObject, LinkBarcodeResult.serializer())
 
     suspend fun recordSale(ep: Endpoint, req: SaleRequest): WriteResult =
         call(ep, "recordSale", json.encodeToJsonElement(req).jsonObject, WriteResult.serializer())

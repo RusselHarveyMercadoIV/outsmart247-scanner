@@ -39,7 +39,7 @@ data class BarcodeEntity(val barcode: String, val productId: String)
 @Entity(tableName = "outbox")
 data class OutboxEntity(
     @PrimaryKey val id: String,
-    /** backend action: recordSale | recordGcash */
+    /** backend action: recordSale | recordTerminalSale | recordGcash | linkBarcode */
     val action: String,
     val payload: String,
     val createdAt: Long,
@@ -110,6 +110,12 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox ORDER BY createdAt")
     fun all(): Flow<List<OutboxEntity>>
+
+    @Query("SELECT * FROM outbox WHERE action = 'linkBarcode' ORDER BY createdAt")
+    suspend fun links(): List<OutboxEntity>
+
+    @Query("UPDATE outbox SET payload = :payload, failed = 0, lastError = NULL WHERE id = :id")
+    suspend fun resend(id: String, payload: String)
 
     @Query("UPDATE outbox SET failed = 0")
     suspend fun retryAll()

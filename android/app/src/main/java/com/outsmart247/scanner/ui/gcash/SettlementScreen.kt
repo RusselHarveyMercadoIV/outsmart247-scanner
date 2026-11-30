@@ -46,7 +46,8 @@ fun SettlementScreen(container: AppContainer, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf<SettlementRequest?>(null) }
-    val waiting by container.outbox.all.collectAsStateWithLifecycle(emptyList())
+    val queued by container.outbox.all.collectAsStateWithLifecycle(emptyList())
+    val waiting = queued.filter { it.action != "linkBarcode" } // links don't change what is owed
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 

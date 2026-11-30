@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.local.OutboxEntity
 import com.outsmart247.scanner.data.remote.GcashRequest
+import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
 import com.outsmart247.scanner.data.remote.SaleRequest
 import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.domain.money
@@ -48,6 +49,9 @@ private fun describe(item: OutboxEntity): String = runCatching {
     } else if (item.action == "recordTerminalSale") {
         val r = json.decodeFromString<TerminalSaleRequest>(item.payload)
         "Terminal sale, charged ${peso(r.charged)}: " + r.items.joinToString { "${it.qty.toInt()}× ${it.product}" }
+    } else if (item.action == "linkBarcode") {
+        val r = json.decodeFromString<LinkBarcodeRequest>(item.payload)
+        "Link ${r.barcode} to " + listOf(r.product, r.brand, r.size).filter { it.isNotBlank() }.joinToString(", ")
     } else {
         val r = json.decodeFromString<GcashRequest>(item.payload)
         "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"
@@ -80,7 +84,12 @@ fun UploadsScreen(container: AppContainer, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                     item.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    if (item.failed) Row { TextButton(onClick = { deleting = item }) { Text("Delete") } }
+                    if (item.failed) Row {
+                        if (item.action == "linkBarcode" && item.lastError?.startsWith("BARCODE_IN_USE") == true) {
+                            TextButton(onClick = { scope.launch { container.outbox.linkAnyway(item) } }) { Text("Link anyway") }
+                        }
+                        TextButton(onClick = { deleting = item }) { Text("Delete") }
+                    }
                 }
                 HorizontalDivider()
             }
