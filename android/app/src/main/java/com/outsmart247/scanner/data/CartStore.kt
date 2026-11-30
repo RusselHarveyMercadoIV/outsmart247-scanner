@@ -4,8 +4,10 @@ import android.content.Context
 import com.outsmart247.scanner.data.local.ProductEntity
 import com.outsmart247.scanner.data.remote.SaleItem
 import com.outsmart247.scanner.data.remote.SaleRequest
+import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.domain.Cart
 import com.outsmart247.scanner.domain.CartLine
+import com.outsmart247.scanner.domain.Terminal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -35,6 +37,9 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
     val cart = MutableStateFlow(
         prefs.getString("cart", null)?.let { runCatching { json.decodeFromString<Cart>(it) }.getOrNull() } ?: Cart()
     )
+
+    /** This sale is paid on the GCash terminal; every sale starts as cash. */
+    val terminal = MutableStateFlow(false)
 
     /** A product without a price in the sheet, waiting for the cashier to enter one. */
     val needsPrice = MutableStateFlow<ProductEntity?>(null)
@@ -67,8 +72,27 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
         }
     }
 
+    /** Same as [complete] for a sale approved on the GCash terminal for [charged]. Refused if the cart no longer adds up to it. */
+    suspend fun completeTerminal(charged: Double, refNo: String): Cart? {
+        val c = cart.value
+        if (saving || c.lines.isEmpty()) return null
+        require(charged == Terminal.charged(c.total)) { "The sale changed. Check the total." }
+        saving = true
+        try {
+            val t = StoreTime.now()
+            outbox.enqueueTerminalSale(
+                TerminalSaleRequest(c.saleId, t.date, t.time, c.lines.map { SaleItem(it.product, it.brand, it.size, it.qty.toDouble(), it.price) }, charged, refNo)
+            )
+            set(Cart())
+            return c
+        } finally {
+            saving = false
+        }
+    }
+
     private fun set(c: Cart) {
         cart.value = c
+        if (c.lines.isEmpty()) terminal.value = false
         prefs.edit().putString("cart", json.encodeToString(c)).commit()
     }
 }

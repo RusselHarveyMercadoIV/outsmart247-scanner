@@ -7,12 +7,15 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clipToBounds
 import com.outsmart247.scanner.ui.common.BackButton
+import com.outsmart247.scanner.domain.Terminal
+import com.outsmart247.scanner.ui.common.Choices
 import com.outsmart247.scanner.ui.common.CircleButton
 import com.outsmart247.scanner.ui.common.ScanFrame
 import com.outsmart247.scanner.ui.common.SheetShape
 import com.outsmart247.scanner.ui.common.Stepper
 import com.outsmart247.scanner.ui.theme.Charcoal
 import com.outsmart247.scanner.ui.theme.CharcoalSoft
+import com.outsmart247.scanner.ui.theme.Green
 import com.outsmart247.scanner.ui.theme.Ink
 import com.outsmart247.scanner.ui.theme.Mist
 import com.outsmart247.scanner.ui.theme.Red
@@ -88,6 +91,7 @@ import kotlinx.coroutines.launch
 fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val store = container.cart
     val cart by store.cart.collectAsStateWithLifecycle()
+    val terminal by store.terminal.collectAsStateWithLifecycle()
     val needsPrice by store.needsPrice.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -127,10 +131,10 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
 
     Box(Modifier.fillMaxSize().background(Charcoal)) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(230.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(176.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                 if (hasCamera) {
                     CameraScanner(onBarcode = { scans.tryEmit(it) }, modifier = Modifier.fillMaxSize())
-                    ScanFrame(Yellow, Modifier.statusBarsPadding().padding(top = 30.dp).fillMaxWidth(0.62f).height(96.dp))
+                    ScanFrame(Yellow, Modifier.statusBarsPadding().padding(top = 12.dp).fillMaxWidth(0.55f).height(84.dp))
                 } else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
                 Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BackButton(onBack, color = CharcoalSoft, content = Color.White)
@@ -173,13 +177,20 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                     }
                 }
                 val ready = cart.lines.isNotEmpty()
+                if (ready) Choices(listOf(false, true), terminal, { if (it) "Terminal" else "Cash" }, { store.terminal.value = it })
+                val fee = Terminal.fee(cart.total)
+                if (ready && terminal) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Convenience fee, 3%", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
+                    Text(peso(fee), style = MaterialTheme.typography.titleMedium)
+                }
+                val canPay = ready && (!terminal || cart.total > 0)
                 Surface(
-                    onClick = { onNavigate(Routes.PAY) }, enabled = ready, shape = MaterialTheme.shapes.extraLarge,
-                    color = if (ready) Red else Mist, contentColor = if (ready) Color.White else Slate,
+                    onClick = { onNavigate(if (terminal) Routes.INVOICE else Routes.PAY) }, enabled = canPay, shape = MaterialTheme.shapes.extraLarge,
+                    color = if (!canPay) Mist else if (terminal) Green else Red, contentColor = if (canPay) Color.White else Slate,
                 ) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Take payment", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        Text(peso(cart.total), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                        Text(if (terminal) "Show invoice" else "Take payment", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        Text(peso(if (terminal) Terminal.charged(cart.total) else cart.total), style = MaterialTheme.typography.displaySmall, maxLines = 1)
                     }
                 }
             }

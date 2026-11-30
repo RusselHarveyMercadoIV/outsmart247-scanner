@@ -32,6 +32,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -60,7 +65,7 @@ import kotlinx.coroutines.launch
 
 /** Log a GCash cash-in or cash-out. The app only records it; the transfer itself happens in GCash. */
 @Composable
-fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
+fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () -> Unit) {
     var type by rememberSaveable { mutableStateOf(GcashType.CASH_IN) }
     var feePaid by rememberSaveable { mutableStateOf(FeePaid.CASH_ON_TOP) }
     var amountText by rememberSaveable { mutableStateOf("") }
@@ -84,7 +89,12 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     BackButton(onBack, color = GreenDeep, content = Color.White)
-                    Text("GCash", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text("GCash", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Surface(onClick = onSettlement, color = Yellow, contentColor = Ink, shape = CircleShape) {
+                        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                            Text("Settlement", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
                 Choices(
                     GcashType.entries, type, { it.label }, { type = it; feePaid = FeePaid.optionsFor(it).first() },
@@ -169,7 +179,8 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit) {
                         if (error == null) {
                             amountText = ""; feeText = null; refNo = ""; customerNo = ""; notes = ""
                         }
-                        snackbar.showSnackbar(if (error == null) "Saved. It uploads to your sheet automatically." else "Not saved: ${error.message}")
+                        if (error != null) snackbar.showSnackbar("Not saved: ${error.message}")
+                        else if (snackbar.showSnackbar("Saved, unpaid until settled.", "Settle", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) onSettlement()
                     }
                 }) { Text("Save") }
             },

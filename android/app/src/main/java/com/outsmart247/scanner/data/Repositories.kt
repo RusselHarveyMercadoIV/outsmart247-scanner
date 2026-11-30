@@ -10,7 +10,10 @@ import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
 import com.outsmart247.scanner.data.remote.LinkBarcodeResult
 import com.outsmart247.scanner.data.remote.ProductDto
 import com.outsmart247.scanner.data.remote.SaleRequest
+import com.outsmart247.scanner.data.remote.SettlementRequest
+import com.outsmart247.scanner.data.remote.SettlementResult
 import com.outsmart247.scanner.data.remote.SheetApi
+import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.data.settings.SettingsStore
 import com.outsmart247.scanner.domain.barcodeVariants
 import com.outsmart247.scanner.domain.normalizeBarcode
@@ -116,6 +119,11 @@ class OutboxRepository(
         onEnqueued()
     }
 
+    suspend fun enqueueTerminalSale(req: TerminalSaleRequest) {
+        dao.insert(OutboxEntity(req.saleId, "recordTerminalSale", api.json.encodeToString(req), System.currentTimeMillis()))
+        onEnqueued()
+    }
+
     suspend fun enqueueGcash(req: GcashRequest) {
         dao.insert(OutboxEntity(req.txnId, "recordGcash", api.json.encodeToString(req), System.currentTimeMillis()))
         onEnqueued()
@@ -145,4 +153,15 @@ class OutboxRepository(
         }
         FlushResult(sent, skipped, null)
     }
+}
+
+/** What the GCash holder and the store owe each other. Always read live from the sheet. */
+class SettlementRepository(private val api: SheetApi, private val settings: SettingsStore, private val outbox: OutboxRepository) {
+    /** Uploads waiting entries first so they are included. */
+    suspend fun load(): SettlementResult {
+        outbox.flush()
+        return api.settlement(settings.current().endpoint)
+    }
+
+    suspend fun record(req: SettlementRequest) = api.recordSettlement(settings.current().endpoint, req)
 }

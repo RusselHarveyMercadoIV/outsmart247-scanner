@@ -1,5 +1,7 @@
 package com.outsmart247.scanner.data.remote
 
+import com.outsmart247.scanner.domain.SettleItem
+import com.outsmart247.scanner.domain.SettleLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -62,6 +64,23 @@ data class SaleRequest(
     val items: List<SaleItem>,
 )
 
+/** A sale paid on the GCash terminal. [charged] is the total plus the convenience fee. */
+@Serializable
+data class TerminalSaleRequest(
+    val saleId: String,
+    val date: String,
+    val time: String,
+    val items: List<SaleItem>,
+    val charged: Double,
+    val refNo: String = "",
+)
+
+@Serializable
+data class SettlementResult(val balance: Double, val other: Double = 0.0, val items: List<SettleItem> = emptyList())
+
+@Serializable
+data class SettlementRequest(val settlementId: String, val date: String, val lines: List<SettleLine>)
+
 @Serializable
 data class GcashRequest(
     val txnId: String,
@@ -109,6 +128,11 @@ class SheetApi(private val client: OkHttpClient = defaultClient()) {
 
     suspend fun recordGcash(ep: Endpoint, req: GcashRequest): WriteResult =
         call(ep, "recordGcash", json.encodeToJsonElement(req).jsonObject, WriteResult.serializer())
+
+    suspend fun settlement(ep: Endpoint): SettlementResult = call(ep, "settlement", null, SettlementResult.serializer())
+
+    suspend fun recordSettlement(ep: Endpoint, req: SettlementRequest): WriteResult =
+        call(ep, "recordSettlement", json.encodeToJsonElement(req).jsonObject, WriteResult.serializer())
 
     /** Sends a raw outbox payload (already-encoded request JSON) for [action]. */
     suspend fun send(ep: Endpoint, action: String, payload: JsonObject): WriteResult =

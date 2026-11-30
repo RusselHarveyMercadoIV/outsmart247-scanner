@@ -33,6 +33,7 @@ import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.local.OutboxEntity
 import com.outsmart247.scanner.data.remote.GcashRequest
 import com.outsmart247.scanner.data.remote.SaleRequest
+import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.domain.money
 import com.outsmart247.scanner.domain.peso
 import kotlinx.coroutines.launch
@@ -44,6 +45,9 @@ private fun describe(item: OutboxEntity): String = runCatching {
     if (item.action == "recordSale") {
         val r = json.decodeFromString<SaleRequest>(item.payload)
         "Sale ${peso(money(r.items.sumOf { money(it.qty * it.price) }))}: " + r.items.joinToString { "${it.qty.toInt()}× ${it.product}" }
+    } else if (item.action == "recordTerminalSale") {
+        val r = json.decodeFromString<TerminalSaleRequest>(item.payload)
+        "Terminal sale, charged ${peso(r.charged)}: " + r.items.joinToString { "${it.qty.toInt()}× ${it.product}" }
     } else {
         val r = json.decodeFromString<GcashRequest>(item.payload)
         "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"

@@ -16,6 +16,8 @@ function makeSheet(name, rows) {
     data, formats,
     getName: () => name,
     getLastRow: lastRow,
+    getMaxRows: () => Math.max(1000, data.length),
+    insertRowsAfter() {},
     getLastColumn: () => Math.max(0, ...data.map((r) => r.length)),
     getRange(row, col, nr = 1, nc = 1) {
       return {
@@ -69,6 +71,8 @@ function load() {
     makeSheet('GCash', [
       ['Date', 'Time', 'Txn ID', 'Type', 'Amount', 'Fee', 'Fee Paid', 'Cash Drawer', 'GCash Wallet', 'Ref No.', 'Customer No.', 'Device', 'Notes'],
     ]),
+    makeSheet('GCash Settlement', [['GCash settlement'], [], [], ['Inputs'], ['Starting balance', 2500], ['Count from row', 2],
+      [], [], [], [], [], [], [], [], [], ['Settlements'], ['Date', 'Direction', 'Amount', 'Note']]),
   ];
   const ss = {
     getName: () => 'Convenience Store Price List',
@@ -180,4 +184,61 @@ test('linkBarcode finds the product when its row moved', () => {
     brand: 'Choco Mucho', size: 'Per piece (pack of 10)', barcode: '111' });
   assert.equal(res.row, 6);
   assert.equal(sheet('Snacks').data[5][10], '111');
+});
+
+const terminalSale = (id, price) => ({ action: 'recordTerminalSale', saleId: id, date: '2026-11-30', time: '10:00:00', charged: price + 3,
+  refNo: '00123', items: [{ product: 'Oreo Chocolate', brand: 'Oreo', size: 'x', qty: 1, price }] });
+
+test('terminal sale writes the sale and what the holder owes, once, with no fee income', () => {
+  const { call, sheet } = load();
+  const res = call(terminalSale('SMX0ABCDEF12', 65));
+  assert.equal(res.ok, true, res.message);
+  assert.deepEqual(sheet('Sales').data[2].slice(9, 13), [65, '', '', 'Scanner']);
+  assert.deepEqual(sheet('GCash').data[1].slice(2), ['GMX0ABCDEF12', 'Terminal', 65, 0, 'Terminal, on top', 0, 65, '00123', '', 'Scanner',
+    'Sale SMX0ABCDEF12, charged 68, GCash fee 3']);
+  assert.equal(call(terminalSale('SMX0ABCDEF12', 65)).duplicate, true);
+  sheet('GCash').data.pop(); // first attempt died between the two tabs
+  assert.equal(call(terminalSale('SMX0ABCDEF12', 65)).duplicate, false);
+  assert.equal(sheet('Sales').getLastRow(), 3);
+  assert.equal(sheet('GCash').getLastRow(), 2);
+  assert.equal(call({ ...terminalSale('SMX0ABCDEF13', 65), charged: 60 }).error, 'BAD_REQUEST');
+});
+
+const gcashRow = (id, type, wallet) => [46354, 0.5, id, type, Math.abs(wallet), 5, '', 0, wallet, '', '', 'Phone', ''];
+
+test('settlement lists unpaid items; tagged payments hit their item, others the oldest', () => {
+  const { call, sheet } = load();
+  sheet('GCash').data.push(gcashRow('GMX00000OUT', 'Cash-out', 800), gcashRow('GMX000000IN', 'Cash-in', -500), gcashRow('GMX000TERM', 'Terminal', 65));
+  sheet('GCash Settlement').data.push([46354, 'Holder paid store', 300, 'GMX00000OUT'], [46354, 'Holder paid store', 500, ''],
+    [46354, 'Holder paid store', 300, 'from dad']);
+  const s = call({ action: 'settlement' });
+  assert.equal(s.balance, 2500 + 800 - 500 + 65 - 1100);
+  assert.equal(s.other, 0);
+  assert.deepEqual(s.items.map((i) => [i.id, i.remaining, i.direction]), [['EARLIER', 1700, 'Holder paid store'],
+    ['GMX00000OUT', 500, 'Holder paid store'], ['GMX000000IN', 500, 'Store paid holder'], ['GMX000TERM', 65, 'Holder paid store']]);
+  assert.equal(s.items[1].date, '2026-11-28');
+});
+
+test('recordSettlement: partial, both directions, idempotent, never over the unpaid amount', () => {
+  const { call, sheet } = load();
+  sheet('GCash').data.push(gcashRow('GMX00000OUT', 'Cash-out', 800), gcashRow('GMX000000IN', 'Cash-in', -500));
+  const req = { action: 'recordSettlement', settlementId: 'PMX0ABCDEF12', date: '2026-12-03', lines: [
+    { id: 'GMX00000OUT', direction: 'Holder paid store', amount: 600 }, { id: 'GMX000000IN', direction: 'Store paid holder', amount: 500 }] };
+  assert.equal(call(req).ok, true);
+  assert.equal(call(req).duplicate, true);
+  assert.deepEqual(sheet('GCash Settlement').data.slice(17), [[46359, 'Holder paid store', 600, 'GMX00000OUT PMX0ABCDEF12'],
+    [46359, 'Store paid holder', 500, 'GMX000000IN PMX0ABCDEF12']]);
+  const s = call({ action: 'settlement' });
+  assert.deepEqual(s.items.map((i) => [i.id, i.remaining]), [['EARLIER', 2500], ['GMX00000OUT', 200]]);
+  assert.equal(s.balance, 2700);
+  const over = call({ ...req, settlementId: 'PMX0ABCDEF13', lines: [{ id: 'GMX00000OUT', direction: 'Holder paid store', amount: 201 }] });
+  assert.equal(over.error, 'CHANGED');
+  assert.equal(sheet('GCash Settlement').getLastRow(), 19);
+});
+
+test('paying more than one item is worth pays the oldest next, and leftovers show as other', () => {
+  const { call, sheet } = load();
+  sheet('GCash Settlement').data.push([46354, 'Holder paid store', 2600, '']);
+  const s = call({ action: 'settlement' });
+  assert.deepEqual([s.balance, s.other, s.items.length], [-100, -100, 0]);
 });

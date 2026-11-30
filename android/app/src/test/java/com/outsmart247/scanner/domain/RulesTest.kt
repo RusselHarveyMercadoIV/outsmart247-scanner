@@ -78,6 +78,36 @@ class RulesTest {
         assertEquals("SUM(A1)", plainText(" =SUM(A1)"))
     }
 
+    @Test fun `terminal fee covers 3 percent of what is charged`() {
+        mapOf(0.0 to 0.0, 10.0 to 1.0, 32.33 to 1.0, 33.0 to 2.0, 65.0 to 3.0, 97.0 to 3.0, 1000.0 to 31.0)
+            .forEach { (total, fee) -> assertEquals("total $total", fee, Terminal.fee(total), 0.0) }
+        for (c in 1..300000) {
+            val total = c / 100.0
+            val fee = Math.round(Terminal.fee(total) * 100)
+            assertTrue("total $total", fee * 100 >= 3 * (c + fee)) // never short
+            assertTrue("total $total", (fee - 100) * 100 < 3 * (c + fee - 100)) // a peso less would be
+        }
+    }
+
+    @Test fun `settling one or both directions`() {
+        val a = SettleItem("A", "Cash-out", "", HOLDER_PAID_STORE, 800.0, 500.0)
+        val b = SettleItem("B", "Terminal", "", HOLDER_PAID_STORE, 65.0, 65.0)
+        val x = SettleItem("X", "Cash-in", "", STORE_PAID_HOLDER, 300.0, 300.0)
+        fun lines(items: List<SettleItem>, cash: Double) = Settlement.lines(items, cash)?.map { it.id to it.amount }
+        assertEquals(listOf("A" to 500.0, "B" to 65.0), lines(listOf(a, b), 565.0))
+        assertEquals(listOf("A" to 500.0, "B" to 10.0), lines(listOf(a, b), 510.0))
+        assertEquals(265.0, Settlement.net(listOf(a, b, x)), 0.0)
+        assertEquals(listOf("A" to 500.0, "B" to 65.0, "X" to 300.0), lines(listOf(a, b, x), 265.0))
+        assertEquals(listOf("A" to 400.0, "X" to 300.0), lines(listOf(a, b, x), 100.0))
+        assertEquals(listOf("X" to 50.0), lines(listOf(x), 50.0))
+        assertEquals(listOf("B" to 65.0, "X" to 165.0), lines(listOf(b, x), 100.0))
+        val y = x.copy(remaining = 65.0)
+        assertEquals(listOf("B" to 65.0, "X" to 65.0), lines(listOf(b, y), 0.0))
+        assertEquals(null, lines(listOf(a), 501.0))
+        assertEquals(null, lines(listOf(a), 0.0))
+        assertEquals(null, lines(emptyList(), 0.0))
+    }
+
     @Test fun `peso formatting`() {
         assertEquals("₱15", peso(15.0))
         assertEquals("₱1,285", peso(1285.0))

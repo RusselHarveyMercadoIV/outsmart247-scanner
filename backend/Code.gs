@@ -16,6 +16,11 @@ var SALES_TAB = 'Sales';
 var GCASH_TAB = 'GCash';
 var SALES_COLS = 13; // Date … Device
 var GCASH_COLS = 13; // Date … Notes
+var SETTLEMENT_TAB = 'GCash Settlement';
+var SETTLEMENT_FIRST_ROW = 18; // B5 = starting balance, B6 = first GCash row that counts
+var TO_STORE = 'Holder paid store', TO_HOLDER = 'Store paid holder';
+var TERMINAL_TYPE = 'Terminal';
+var EARLIER_ID = 'EARLIER'; // the starting balance, as an item that can be settled
 var ID_SCAN_ROWS = 3000; // how far back to look for an existing Sale/Txn ID (idempotency)
 
 // ---------------------------------------------------------------------------------------------
@@ -86,6 +91,9 @@ function handle_(req) {
       case 'linkBarcode': return json_(linkBarcode_(req));
       case 'recordSale': return json_(recordSale_(req));
       case 'recordGcash': return json_(recordGcash_(req));
+      case 'recordTerminalSale': return json_(recordTerminalSale_(req));
+      case 'settlement': return json_(settlement_());
+      case 'recordSettlement': return json_(recordSettlement_(req));
       default: return json_({ ok: false, error: 'UNKNOWN_ACTION', message: 'Unknown action: ' + req.action });
     }
   } catch (err) {
@@ -176,6 +184,11 @@ function linkBarcode_(req) {
  * req: { saleId, date: 'yyyy-mm-dd', time: 'HH:mm:ss', cash, items: [{ product, brand, size, qty, price }] }
  */
 function recordSale_(req) {
+  var sale = parseSale_(req);
+  return withLock_(function () { return appendSale_(sale); });
+}
+
+function parseSale_(req) {
   var saleId = str_(req.saleId);
   if (!/^S[A-Z0-9]{8,}$/.test(saleId)) throw err_('BAD_REQUEST', 'Invalid saleId.');
   var items = req.items || [];
@@ -195,19 +208,145 @@ function recordSale_(req) {
   var change = hasCash ? round2_(cash - total) : '';
   var date = dateSerial_(req.date), time = timeSerial_(req.time);
 
+  return { saleId: saleId, lines: lines, total: total, cash: cash, change: change, date: date, time: time };
+}
+
+/** Call inside withLock_. Does nothing when the sale is already on the sheet. */
+function appendSale_(s) {
+  var sh = tab_(SALES_TAB);
+  if (idExists_(sh, s.saleId)) return { ok: true, duplicate: true, saleId: s.saleId, total: s.total };
+  var rows = s.lines.map(function (l, i) {
+    var first = i === 0;
+    return [s.date, s.time, s.saleId, l[0], l[1], l[2], l[3], l[4], l[5],
+      first ? s.total : '', first ? s.cash : '', first ? s.change : '', DEVICE];
+  });
+  var start = nextRow_(sh, SALES_COLS);
+  ensureRows_(sh, start + rows.length - 1);
+  sh.getRange(start, 1, rows.length, 1).setNumberFormat('yyyy-mm-dd');
+  sh.getRange(start, 2, rows.length, 1).setNumberFormat('h:mm:ss');
+  sh.getRange(start, 1, rows.length, SALES_COLS).setValues(rows);
+  return { ok: true, duplicate: false, saleId: s.saleId, total: s.total, change: s.change, row: start };
+}
+
+/**
+ * A sale paid on the GCash terminal: the Sales rows plus one GCash row for what the holder now owes the store.
+ * GCash keeps the convenience fee, so the Fee column is 0 and the fee never counts as profit.
+ * Each tab is checked for its own ID, so a retry after a half-finished write completes it.
+ * req: recordSale's fields (no cash) + { charged, refNo }
+ */
+function recordTerminalSale_(req) {
+  var sale = parseSale_(req);
+  if (sale.cash !== '') throw err_('BAD_REQUEST', 'A terminal sale has no cash.');
+  if (!(sale.total > 0)) throw err_('BAD_REQUEST', 'A terminal sale needs an amount.');
+  var charged = Number(req.charged);
+  if (!(charged >= sale.total && isFinite(charged))) throw err_('BAD_REQUEST', 'Charged amount is less than the sale total.');
+  var txnId = 'G' + sale.saleId.slice(1);
   return withLock_(function () {
-    var sh = tab_(SALES_TAB);
-    if (idExists_(sh, saleId)) return { ok: true, duplicate: true, saleId: saleId, total: total };
-    var rows = lines.map(function (l, i) {
-      var first = i === 0;
-      return [date, time, saleId, l[0], l[1], l[2], l[3], l[4], l[5],
-        first ? total : '', first ? cash : '', first ? change : '', DEVICE];
+    var gcash = tab_(GCASH_TAB);
+    var result = appendSale_(sale);
+    var duplicate = result.duplicate && idExists_(gcash, txnId);
+    if (!idExists_(gcash, txnId)) {
+      appendGcash_(gcash, [sale.date, sale.time, txnId, TERMINAL_TYPE, sale.total, 0, 'Terminal, on top', 0, sale.total,
+        str_(req.refNo), '', DEVICE,
+        'Sale ' + sale.saleId + ', charged ' + charged + ', GCash fee ' + round2_(charged - sale.total)]);
+    }
+    return { ok: true, duplicate: duplicate, saleId: sale.saleId, txnId: txnId, total: sale.total };
+  });
+}
+
+// ---- Settlement with the GCash holder -------------------------------------------------------
+
+function settlement_() {
+  var s = settlementState_();
+  return { ok: true, balance: s.balance, other: s.other,
+    items: s.items.filter(function (i) { return i.remaining > 0; }) };
+}
+
+/**
+ * What each side still owes, oldest first. A settlement whose Note names exactly one transaction ID pays that one;
+ * any other settlement pays the oldest unpaid items. Balance is the same sum as the tab's "Current balance".
+ */
+function settlementState_() {
+  var sh = tab_(SETTLEMENT_TAB), gc = tab_(GCASH_TAB), tz = sheet_().getSpreadsheetTimeZone();
+  var start = num_(sh.getRange(5, 2).getValue()) || 0;
+  var from = num_(sh.getRange(6, 2).getValue());
+  if (!(from >= 2)) throw err_('NOT_CONFIGURED', 'B6 on ' + SETTLEMENT_TAB + ' must be the first GCash row to count.');
+  var items = [], byId = {}, balance = start;
+  function add(id, type, date, signed) {
+    if (!signed) return;
+    var item = { id: id, type: type, date: date, direction: signed > 0 ? TO_STORE : TO_HOLDER,
+      amount: round2_(Math.abs(signed)), remaining: round2_(Math.abs(signed)) };
+    items.push(item);
+    byId[id] = item;
+  }
+  add(EARLIER_ID, 'Earlier balance', '', start);
+
+  var last = gc.getLastRow();
+  if (last >= from) {
+    gc.getRange(from, 1, last - from + 1, 9).getValues().forEach(function (r, i) {
+      var type = str_(r[3]), wallet = num_(r[8]) || 0;
+      if (type !== 'Cash-in' && type !== 'Cash-out' && type !== TERMINAL_TYPE) return;
+      balance += wallet;
+      add(str_(r[2]) || 'ROW' + (from + i), type, dateText_(r[0], tz), wallet);
     });
-    var start = nextRow_(sh, SALES_COLS);
+  }
+
+  function pay(item, amount) {
+    var p = Math.min(item.remaining, amount);
+    item.remaining = round2_(item.remaining - p);
+    return round2_(amount - p);
+  }
+  var loose = {};
+  loose[TO_STORE] = 0;
+  loose[TO_HOLDER] = 0;
+  settlementRows_(sh).forEach(function (r) {
+    var dir = str_(r[1]), amount = num_(r[2]) || 0;
+    if (dir !== TO_STORE && dir !== TO_HOLDER) return;
+    balance += dir === TO_STORE ? -amount : amount;
+    var ids = str_(r[3]).split(/[^A-Za-z0-9]+/).filter(function (t, n, all) {
+      return Object.prototype.hasOwnProperty.call(byId, t) && all.indexOf(t) === n && byId[t].direction === dir;
+    });
+    loose[dir] += ids.length === 1 ? pay(byId[ids[0]], amount) : amount;
+  });
+  items.forEach(function (i) { loose[i.direction] = pay(i, loose[i.direction]); });
+
+  balance = round2_(balance);
+  var listed = items.reduce(function (n, i) { return n + (i.direction === TO_STORE ? i.remaining : -i.remaining); }, 0);
+  return { items: items, balance: balance, other: round2_(balance - listed) };
+}
+
+function settlementRows_(sh) {
+  var last = sh.getLastRow();
+  return last < SETTLEMENT_FIRST_ROW ? [] : sh.getRange(SETTLEMENT_FIRST_ROW, 1, last - SETTLEMENT_FIRST_ROW + 1, 4).getValues();
+}
+
+/**
+ * Logs one settlement row per item. When items in both directions are settled together, both rows are
+ * logged in full and only the difference changes hands.
+ * req: { settlementId, date, lines: [{ id, direction, amount }] }
+ */
+function recordSettlement_(req) {
+  var sid = str_(req.settlementId);
+  if (!/^P[A-Z0-9]{8,}$/.test(sid)) throw err_('BAD_REQUEST', 'Invalid settlementId.');
+  var date = dateSerial_(req.date), lines = req.lines || [];
+  if (!lines.length) throw err_('BAD_REQUEST', 'Nothing to settle.');
+  return withLock_(function () {
+    var sh = tab_(SETTLEMENT_TAB);
+    if (settlementRows_(sh).some(function (r) { return str_(r[3]).indexOf(sid) >= 0; })) return { ok: true, duplicate: true };
+    var items = settlementState_().items, seen = {};
+    var rows = lines.map(function (l) {
+      var item = items.filter(function (i) { return i.id === l.id && i.direction === l.direction; })[0];
+      var amount = round2_(Number(l.amount));
+      if (!item || seen[l.id] || !(amount > 0)) throw err_('BAD_REQUEST', 'Invalid settlement line.');
+      if (amount > item.remaining) throw err_('CHANGED', 'The unpaid amounts changed. Check them and try again.');
+      seen[l.id] = true;
+      return [date, item.direction, amount, item.id + ' ' + sid];
+    });
+    var start = Math.max(SETTLEMENT_FIRST_ROW, nextRow_(sh, 4));
+    ensureRows_(sh, start + rows.length - 1);
     sh.getRange(start, 1, rows.length, 1).setNumberFormat('yyyy-mm-dd');
-    sh.getRange(start, 2, rows.length, 1).setNumberFormat('h:mm:ss');
-    sh.getRange(start, 1, rows.length, SALES_COLS).setValues(rows);
-    return { ok: true, duplicate: false, saleId: saleId, total: total, change: change, row: start };
+    sh.getRange(start, 1, rows.length, 4).setValues(rows);
+    return { ok: true, duplicate: false, row: start };
   });
 }
 
@@ -226,15 +365,21 @@ function recordGcash_(req) {
   return withLock_(function () {
     var sh = tab_(GCASH_TAB);
     if (idExists_(sh, txnId)) return { ok: true, duplicate: true, txnId: txnId };
-    var start = nextRow_(sh, GCASH_COLS);
     var row = [date, time, txnId, req.type, amount, fee, req.feePaid, flows.drawer, flows.wallet,
       str_(req.refNo), str_(req.customerNo), DEVICE, str_(req.notes)];
-    sh.getRange(start, 1).setNumberFormat('yyyy-mm-dd');
-    sh.getRange(start, 2).setNumberFormat('h:mm:ss');
-    sh.getRange(start, 10, 1, 2).setNumberFormat('@');
-    sh.getRange(start, 1, 1, GCASH_COLS).setValues([row]);
+    var start = appendGcash_(sh, row);
     return { ok: true, duplicate: false, txnId: txnId, drawer: flows.drawer, wallet: flows.wallet, row: start };
   });
+}
+
+function appendGcash_(sh, row) {
+  var start = nextRow_(sh, GCASH_COLS);
+  ensureRows_(sh, start);
+  sh.getRange(start, 1).setNumberFormat('yyyy-mm-dd');
+  sh.getRange(start, 2).setNumberFormat('h:mm:ss');
+  sh.getRange(start, 10, 1, 2).setNumberFormat('@');
+  sh.getRange(start, 1, 1, GCASH_COLS).setValues([row]);
+  return start;
 }
 
 /** Cash drawer / wallet movement for a GCash transaction (mirrors the app's logic). */
@@ -305,6 +450,12 @@ function nextRow_(sh, width) {
   return 2;
 }
 
+/** Adds rows when the tab's grid is full. */
+function ensureRows_(sh, row) {
+  var max = sh.getMaxRows();
+  if (row > max) sh.insertRowsAfter(max, row - max + 100);
+}
+
 function idExists_(sh, id) {
   var last = sh.getLastRow();
   if (last < 2) return false;
@@ -335,6 +486,13 @@ function dateSerial_(s) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str_(s));
   if (!m) throw err_('BAD_REQUEST', 'Invalid date: ' + s);
   return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000;
+}
+
+/** A date cell's value as yyyy-mm-dd. */
+function dateText_(v, tz) {
+  if (v && typeof v.getTime === 'function') return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  if (typeof v === 'number') return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10);
+  return str_(v);
 }
 
 /** 'HH:mm:ss' → fraction of a day. */

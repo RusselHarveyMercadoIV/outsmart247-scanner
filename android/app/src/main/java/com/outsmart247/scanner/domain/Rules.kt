@@ -1,5 +1,6 @@
 package com.outsmart247.scanner.domain
 
+import kotlinx.serialization.Serializable
 import kotlin.math.ceil
 import kotlin.random.Random
 
@@ -15,6 +16,8 @@ object Ids {
 
     fun sale(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("S", nowMs, random)
     fun gcash(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("G", nowMs, random)
+
+    fun settlement(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("P", nowMs, random)
 
     private fun make(prefix: String, nowMs: Long, random: Random): String {
         val suffix = (1..3).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
@@ -78,6 +81,61 @@ object Gcash {
         type == GcashType.CASH_OUT && feePaid == FeePaid.DEDUCTED -> GcashFlows(-(amount - fee), amount)
         type == GcashType.CASH_OUT && feePaid == FeePaid.VIA_GCASH_ON_TOP -> GcashFlows(-amount, amount + fee)
         else -> throw IllegalArgumentException("Unsupported: ${type.label} / ${feePaid.label}")
+    }
+}
+
+object Terminal {
+    /**
+     * GCash takes 3% of the whole amount charged (fee included), so the fee is 3/97 of the total, rounded up to
+     * the next peso. In centavos to stay exact.
+     */
+    fun fee(total: Double): Double {
+        val c = Math.round(total * 100)
+        return if (c <= 0) 0.0 else ((3 * c + 9699) / 9700).toDouble()
+    }
+
+    fun charged(total: Double): Double = money(total + fee(total))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settlement with the GCash holder
+// ---------------------------------------------------------------------------------------------
+
+const val HOLDER_PAID_STORE = "Holder paid store"
+const val STORE_PAID_HOLDER = "Store paid holder"
+
+/** Something one side still owes the other. [direction] is who pays to settle it. */
+@Serializable
+data class SettleItem(
+    val id: String, val type: String, val date: String = "", val direction: String, val amount: Double, val remaining: Double,
+) {
+    val toStore get() = direction == HOLDER_PAID_STORE
+}
+
+@Serializable
+data class SettleLine(val id: String, val direction: String, val amount: Double)
+
+object Settlement {
+    /** Cash that settles all of [items]: positive when the holder pays the store. */
+    fun net(items: List<SettleItem>): Double = money(items.sumOf { if (it.toStore) it.remaining else -it.remaining })
+
+    /**
+     * What to record when [cash] changes hands for [items] (oldest first). The smaller side is offset in full and
+     * the cash pays the rest of the larger side. Null when the cash is more than what's owed, or nothing is settled.
+     */
+    fun lines(items: List<SettleItem>, cash: Double): List<SettleLine>? {
+        fun cents(v: Double) = Math.round(v * 100)
+        val store = items.filter { it.toStore }.sumOf { cents(it.remaining) }
+        val holder = items.filterNot { it.toStore }.sumOf { cents(it.remaining) }
+        val c = cents(cash)
+        if (c < 0 || c > kotlin.math.abs(store - holder)) return null
+        var storeLeft = if (store >= holder) minOf(store, holder + c) else store
+        var holderLeft = if (holder > store) minOf(holder, store + c) else holder
+        return items.mapNotNull { i ->
+            val pay = minOf(cents(i.remaining), if (i.toStore) storeLeft else holderLeft)
+            if (i.toStore) storeLeft -= pay else holderLeft -= pay
+            if (pay > 0) SettleLine(i.id, i.direction, pay / 100.0) else null
+        }.ifEmpty { null }
     }
 }
 

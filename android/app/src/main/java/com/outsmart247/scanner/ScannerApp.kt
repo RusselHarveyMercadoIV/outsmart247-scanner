@@ -4,6 +4,7 @@ import android.app.Application
 import com.outsmart247.scanner.data.CartStore
 import com.outsmart247.scanner.data.OutboxRepository
 import com.outsmart247.scanner.data.ProductRepository
+import com.outsmart247.scanner.data.SettlementRepository
 import com.outsmart247.scanner.data.SyncScheduler
 import com.outsmart247.scanner.data.Updater
 import com.outsmart247.scanner.data.local.AppDatabase
@@ -19,6 +20,7 @@ class AppContainer(app: Application) {
     val sync = SyncScheduler(app)
     val updater = Updater(app)
     val outbox = OutboxRepository(api, db, settings, onEnqueued = sync::uploadSoon)
+    val settlement = SettlementRepository(api, settings, outbox)
     val cart = CartStore(app, outbox)
     val hardwareScanner = HardwareScanner()
 }

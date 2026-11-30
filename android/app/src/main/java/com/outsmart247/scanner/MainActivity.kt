@@ -20,7 +20,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.outsmart247.scanner.ui.checkout.CheckoutScreen
+import com.outsmart247.scanner.ui.checkout.InvoiceScreen
+import com.outsmart247.scanner.ui.checkout.TerminalScreen
 import com.outsmart247.scanner.ui.gcash.GcashScreen
+import com.outsmart247.scanner.ui.gcash.SettlementScreen
 import com.outsmart247.scanner.ui.uploads.UploadsScreen
 import com.outsmart247.scanner.ui.link.LinkScreen
 import com.outsmart247.scanner.ui.scan.ScanScreen
@@ -33,6 +36,9 @@ object Routes {
     const val SEARCH = "search"
     const val CHECKOUT = "checkout"
     const val PAY = "pay"
+    const val INVOICE = "invoice"
+    const val TERMINAL = "terminal"
+    const val SETTLEMENT = "settlement"
     const val PRINT = "print"
     const val PICK = "pick"
     const val GCASH = "gcash"
@@ -100,6 +106,23 @@ class MainActivity : ComponentActivity() {
                             onDone = { nav.popBackStack(Routes.PAY, inclusive = true) },
                         )
                     }
+                    composable(Routes.INVOICE) {
+                        SystemBars(lightIcons = true)
+                        InvoiceScreen(
+                            container,
+                            onBack = { nav.popBackStack(Routes.CHECKOUT, inclusive = false) },
+                            onTerminal = { nav.navigate(Routes.TERMINAL) { launchSingleTop = true } },
+                        )
+                    }
+                    composable(Routes.TERMINAL) {
+                        SystemBars(lightIcons = true)
+                        TerminalScreen(
+                            container,
+                            onBack = { nav.popBackStack(Routes.TERMINAL, inclusive = true) },
+                            onSale = { nav.popBackStack(Routes.CHECKOUT, inclusive = false) },
+                            onHome = { nav.popBackStack(Routes.SCAN, inclusive = false) },
+                        )
+                    }
                     composable(Routes.PRINT) {
                         SystemBars(lightIcons = false)
                         PrintScreen(
@@ -128,7 +151,8 @@ class MainActivity : ComponentActivity() {
                             hint = "Tap a product to add it to the sale",
                         )
                     }
-                    composable(Routes.GCASH) { SystemBars(lightIcons = true); GcashScreen(container, onBack = { nav.popBackStack() }) }
+                    composable(Routes.GCASH) { SystemBars(lightIcons = true); GcashScreen(container, onBack = { nav.popBackStack() }, onSettlement = { nav.navigate(Routes.SETTLEMENT) { launchSingleTop = true } }) }
+                    composable(Routes.SETTLEMENT) { SystemBars(lightIcons = false); SettlementScreen(container, onBack = { nav.popBackStack(Routes.SETTLEMENT, inclusive = true) }) }
                     composable(Routes.UPLOADS) { SystemBars(lightIcons = false); UploadsScreen(container, onBack = { nav.popBackStack() }) }
                     composable(Routes.SETTINGS) {
                         SystemBars(lightIcons = false)
