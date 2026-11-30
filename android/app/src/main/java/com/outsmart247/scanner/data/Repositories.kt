@@ -15,6 +15,8 @@ import com.outsmart247.scanner.data.remote.SettlementResult
 import com.outsmart247.scanner.data.remote.SheetApi
 import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.data.settings.SettingsStore
+import com.outsmart247.scanner.domain.Cart
+import com.outsmart247.scanner.domain.PriceChange
 import com.outsmart247.scanner.domain.barcodeVariants
 import com.outsmart247.scanner.domain.normalizeBarcode
 import com.outsmart247.scanner.domain.searchKey
@@ -80,6 +82,12 @@ class ProductRepository(
             dao.setBarcodesText(product.id, result.barcodes.joinToString(", "))
         }
         result
+    }
+
+    /** Lines whose sheet price is no longer the one in [cart]. Services and items without a sheet price never change. */
+    suspend fun priceChanges(cart: Cart): List<PriceChange> = cart.lines.mapNotNull { l ->
+        val prices = dao.prices(l.product, l.brand, l.size)
+        if (prices.isEmpty() || l.price in prices) null else PriceChange(l, prices.first())
     }
 
     suspend fun byId(id: String): ProductEntity? = dao.byId(id)

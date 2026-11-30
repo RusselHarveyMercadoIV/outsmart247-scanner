@@ -67,6 +67,9 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE id = :id")
     suspend fun byId(id: String): ProductEntity?
 
+    @Query("SELECT price FROM products WHERE product = :product AND brand = :brand AND size = :size AND price IS NOT NULL")
+    suspend fun prices(product: String, brand: String, size: String): List<Double>
+
     @Query("DELETE FROM products")
     suspend fun clearProducts()
 

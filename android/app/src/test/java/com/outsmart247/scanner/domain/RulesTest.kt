@@ -72,6 +72,27 @@ class RulesTest {
         assertEquals(0.3, Cart(lines = listOf(a.copy(price = 0.1, qty = 3))).total, 0.0)
     }
 
+    @Test fun `saving a sale for later`() {
+        val a = CartLine("Coke", "Coca-Cola", "290ml", 20.0, 2)
+        val c1 = Cart().add(a) { "S1" }
+        var held = emptyList<HeldSale>().hold(c1, " ", 1).hold(Cart("S2", listOf(a)), "Ate Liza", 2).hold(Cart(), "", 3)
+        assertEquals(listOf("Customer 1", "Ate Liza"), held.map { it.cart.name })
+        held = held.hold(Cart("S3", listOf(a)), "", 4)
+        assertEquals("Customer 2", held.last().cart.name)
+        // a continued sale keeps its ID and name when items are added, and is never saved twice
+        val more = held[1].cart.add(a.copy(product = "Sprite"))
+        assertEquals("S2" to "Ate Liza", more.saleId to more.name)
+        held = held.hold(more, more.name, 5)
+        assertEquals(listOf("S1", "S3", "S2"), held.map { it.id })
+    }
+
+    @Test fun `new prices on a saved sale`() {
+        val old = CartLine("Coke", "Coca-Cola", "290ml", 20.0, 2)
+        val cart = Cart("S1", listOf(old, old.copy(price = 22.0, qty = 1)), "Ate Liza")
+        assertEquals(Cart("S1", listOf(old.copy(price = 22.0, qty = 3)), "Ate Liza"), cart.reprice(listOf(PriceChange(old, 22.0))))
+        assertEquals(cart, cart.reprice(emptyList()))
+    }
+
     @Test fun `typed amounts`() {
         assertEquals(1250.5, parseMoney("1,250.50")!!, 0.0)
         listOf("", "abc", "-5", "1.234", "NaN", "1e5").forEach { assertEquals(it, null, parseMoney(it)) }

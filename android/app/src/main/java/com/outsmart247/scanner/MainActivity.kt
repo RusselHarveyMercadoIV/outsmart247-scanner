@@ -20,6 +20,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.outsmart247.scanner.ui.checkout.CheckoutScreen
+import com.outsmart247.scanner.ui.checkout.HeldScreen
+import com.outsmart247.scanner.ui.checkout.HoldScreen
 import com.outsmart247.scanner.ui.checkout.InvoiceScreen
 import com.outsmart247.scanner.ui.checkout.TerminalScreen
 import com.outsmart247.scanner.ui.gcash.GcashScreen
@@ -36,6 +38,8 @@ object Routes {
     const val SEARCH = "search"
     const val CHECKOUT = "checkout"
     const val PAY = "pay"
+    const val HOLD = "hold"
+    const val HELD = "held"
     const val INVOICE = "invoice"
     const val TERMINAL = "terminal"
     const val SETTLEMENT = "settlement"
@@ -105,6 +109,14 @@ class MainActivity : ComponentActivity() {
                             onBack = { nav.popBackStack(Routes.PAY, inclusive = true) },
                             onDone = { nav.popBackStack(Routes.PAY, inclusive = true) },
                         )
+                    }
+                    composable(Routes.HOLD) {
+                        SystemBars(lightIcons = false)
+                        HoldScreen(container, onBack = { nav.popBackStack(Routes.HOLD, inclusive = true) })
+                    }
+                    composable(Routes.HELD) {
+                        SystemBars(lightIcons = false)
+                        HeldScreen(container, onBack = { nav.popBackStack(Routes.HELD, inclusive = true) })
                     }
                     composable(Routes.INVOICE) {
                         SystemBars(lightIcons = true)

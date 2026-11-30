@@ -7,7 +7,9 @@ import com.outsmart247.scanner.data.remote.SaleRequest
 import com.outsmart247.scanner.data.remote.TerminalSaleRequest
 import com.outsmart247.scanner.domain.Cart
 import com.outsmart247.scanner.domain.CartLine
+import com.outsmart247.scanner.domain.HeldSale
 import com.outsmart247.scanner.domain.Terminal
+import com.outsmart247.scanner.domain.hold
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -36,6 +38,15 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
 
     val cart = MutableStateFlow(
         prefs.getString("cart", null)?.let { runCatching { json.decodeFromString<Cart>(it) }.getOrNull() } ?: Cart()
+    )
+
+    /** Sales set aside to finish later, oldest first. */
+    val held = MutableStateFlow(
+        prefs.getString("held", null)?.let { text ->
+            runCatching { json.decodeFromString<List<HeldSale>>(text) }
+                .onFailure { prefs.edit().putString("held_unreadable", text).commit() } // keep it rather than overwrite it
+                .getOrNull()
+        }.orEmpty()
     )
 
     /** This sale is paid on the GCash terminal; every sale starts as cash. */
@@ -88,6 +99,35 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
         } finally {
             saving = false
         }
+    }
+
+    /** Sets the current sale aside. False when there was nothing to save or it is being recorded right now. */
+    fun hold(name: String): Boolean {
+        val c = cart.value
+        if (saving || c.lines.isEmpty()) return false
+        store(Cart(), held.value.hold(c, name, System.currentTimeMillis()))
+        return true
+    }
+
+    /** Continues a saved sale as [with] (the same sale, maybe repriced). An open sale is set aside first. */
+    fun resume(sale: HeldSale, with: Cart = sale.cart): Boolean {
+        if (saving || held.value.none { it.id == sale.id }) return false
+        val open = cart.value
+        val rest = held.value.filterNot { it.id == sale.id }
+        needsPrice.value = null
+        terminal.value = false
+        store(with, rest.hold(open, open.name, System.currentTimeMillis()))
+        return true
+    }
+
+    fun deleteHeld(sale: HeldSale) = store(cart.value, held.value.filterNot { it.id == sale.id })
+
+    /** Both are written together, so a sale is never lost or in two places. */
+    private fun store(c: Cart, h: List<HeldSale>) {
+        prefs.edit().putString("cart", json.encodeToString(c)).putString("held", json.encodeToString(h)).commit()
+        held.value = h
+        cart.value = c
+        if (c.lines.isEmpty()) terminal.value = false
     }
 
     private fun set(c: Cart) {

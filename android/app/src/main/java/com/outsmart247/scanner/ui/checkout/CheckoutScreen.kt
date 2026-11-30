@@ -21,6 +21,7 @@ import com.outsmart247.scanner.ui.theme.Mist
 import com.outsmart247.scanner.ui.theme.Red
 import com.outsmart247.scanner.ui.theme.Slate
 import com.outsmart247.scanner.ui.theme.Yellow
+import com.outsmart247.scanner.ui.theme.YellowSoft
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -67,6 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -91,6 +93,8 @@ import kotlinx.coroutines.launch
 fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val store = container.cart
     val cart by store.cart.collectAsStateWithLifecycle()
+    val held by store.held.collectAsStateWithLifecycle()
+    val shortScreen = LocalConfiguration.current.screenHeightDp < 720
     val terminal by store.terminal.collectAsStateWithLifecycle()
     val needsPrice by store.needsPrice.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -131,13 +135,21 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
 
     Box(Modifier.fillMaxSize().background(Charcoal)) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(176.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (shortScreen) 140.dp else 176.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                 if (hasCamera) {
                     CameraScanner(onBarcode = { scans.tryEmit(it) }, modifier = Modifier.fillMaxSize())
                     ScanFrame(Yellow, Modifier.statusBarsPadding().padding(top = 12.dp).fillMaxWidth(0.55f).height(84.dp))
                 } else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
                 Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BackButton(onBack, color = CharcoalSoft, content = Color.White)
+                }
+                if (held.isNotEmpty()) Surface(
+                    onClick = { onNavigate(Routes.HELD) }, color = Yellow, contentColor = Ink, shape = CircleShape,
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        Text("Saved ${held.size}", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
             Column(
@@ -177,6 +189,14 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
                     }
                 }
                 val ready = cart.lines.isNotEmpty()
+                if (ready) Surface(
+                    onClick = { onNavigate(Routes.HOLD) }, modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium, color = YellowSoft, contentColor = Ink,
+                ) {
+                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                        Text("Save for later", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
                 if (ready) Choices(listOf(false, true), terminal, { if (it) "Terminal" else "Cash" }, { store.terminal.value = it })
                 val fee = Terminal.fee(cart.total)
                 if (ready && terminal) Row(verticalAlignment = Alignment.CenterVertically) {

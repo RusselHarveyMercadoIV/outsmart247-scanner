@@ -24,14 +24,15 @@ data class CartLine(val product: String, val brand: String, val size: String, va
 
 /** [saleId] is fixed when the sale starts, so saving the same cart twice can't record it twice. */
 @Serializable
-data class Cart(val saleId: String = "", val lines: List<CartLine> = emptyList()) {
+data class Cart(val saleId: String = "", val lines: List<CartLine> = emptyList(), val name: String = "") {
+    val itemCount get() = lines.sumOf { it.qty }
     val total get() = money(lines.sumOf { it.total })
 
     fun add(line: CartLine, newId: () -> String = { Ids.sale() }): Cart {
         val i = lines.indexOfFirst { it.sameItem(line) }
         val updated = if (i < 0) lines + line
         else lines.mapIndexed { n, l -> if (n == i) l.copy(qty = minOf(l.qty + line.qty, MAX_QTY)) else l }
-        return Cart(saleId.ifEmpty(newId), updated)
+        return copy(saleId = saleId.ifEmpty(newId), lines = updated)
     }
 
     /** Sets the quantity of a line; 0 removes it. */
@@ -40,5 +41,25 @@ data class Cart(val saleId: String = "", val lines: List<CartLine> = emptyList()
         return if (updated.isEmpty()) Cart() else copy(lines = updated)
     }
 
+    /** The same sale with new unit prices; lines that become identical are merged. */
+    fun reprice(changes: List<PriceChange>): Cart =
+        lines.fold(copy(lines = emptyList())) { c, l -> c.add(l.copy(price = changes.firstOrNull { it.line == l }?.price ?: l.price)) }
+
     companion object { const val MAX_QTY = 9999 }
+}
+
+data class PriceChange(val line: CartLine, val price: Double)
+
+/** A sale set aside to finish later. Only on this phone; nothing reaches the sheet until it is paid. */
+@Serializable
+data class HeldSale(val cart: Cart, val savedAt: Long) {
+    val id get() = cart.saleId
+}
+
+/** Sets [cart] aside. Without a name it becomes "Customer 1", "Customer 2"… */
+fun List<HeldSale>.hold(cart: Cart, name: String, now: Long): List<HeldSale> {
+    if (cart.lines.isEmpty()) return this
+    val taken = map { it.cart.name }.toSet()
+    val named = name.trim().ifEmpty { generateSequence(1) { it + 1 }.map { "Customer $it" }.first { it !in taken } }
+    return filterNot { it.id == cart.saleId } + HeldSale(cart.copy(name = named), now)
 }
