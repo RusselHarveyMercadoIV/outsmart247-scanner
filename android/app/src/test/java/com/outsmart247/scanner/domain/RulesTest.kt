@@ -129,6 +129,23 @@ class RulesTest {
         assertEquals(null, lines(emptyList(), 0.0))
     }
 
+    @Test fun `the two sides cancel out oldest first`() {
+        fun i(id: String, left: Double, toStore: Boolean = true) =
+            SettleItem(id, "", "", if (toStore) HOLDER_PAID_STORE else STORE_PAID_HOLDER, left, left)
+        // the store's real pending amounts on Nov 30
+        val real = listOf(i("E", 2000.0), i("A", 505.0), i("x", 5.0, false), i("B", 500.0), i("C", 505.0), i("y", 2000.0, false),
+            i("D", 970.0), i("z", 150.0, false), i("w", 500.0, false), i("F", 1420.0))
+        val open = Settlement.netted(real)
+        assertEquals(listOf("B" to 350.0, "C" to 505.0, "D" to 970.0, "F" to 1420.0), open.map { it.id to it.remaining })
+        assertEquals(150.0, open[0].offset, 0.0)
+        assertEquals(3245.0, Settlement.net(open), 0.0)
+        // paying B's difference leaves the rest exactly as it was
+        assertEquals(open.drop(1), Settlement.netted(real.map { if (it.id == "B") it.copy(remaining = 150.0) else it }))
+        // the store can be the one that owes, or nobody
+        assertEquals(listOf("x" to 200.0), Settlement.netted(listOf(i("A", 300.0), i("x", 500.0, false))).map { it.id to it.remaining })
+        assertEquals(emptyList<SettleItem>(), Settlement.netted(listOf(i("A", 300.0), i("x", 300.0, false))))
+    }
+
     @Test fun `peso formatting`() {
         assertEquals("₱15", peso(15.0))
         assertEquals("₱1,285", peso(1285.0))

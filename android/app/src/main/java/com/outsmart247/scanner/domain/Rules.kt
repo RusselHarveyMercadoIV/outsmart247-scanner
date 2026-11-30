@@ -108,6 +108,8 @@ const val STORE_PAID_HOLDER = "Store paid holder"
 @Serializable
 data class SettleItem(
     val id: String, val type: String, val date: String = "", val direction: String, val amount: Double, val remaining: Double,
+    /** how much of it the other side's items cancelled; see [Settlement.netted] */
+    val offset: Double = 0.0,
 ) {
     val toStore get() = direction == HOLDER_PAID_STORE
 }
@@ -116,6 +118,24 @@ data class SettleItem(
 data class SettleLine(val id: String, val direction: String, val amount: Double)
 
 object Settlement {
+    /**
+     * Cancels the two sides against each other, oldest first, leaving only what the side that owes more still has to
+     * pay. Nothing is recorded for this: the sheet's balance already subtracts one side from the other, so paying
+     * what is left here brings it to zero.
+     */
+    fun netted(items: List<SettleItem>): List<SettleItem> {
+        fun cents(v: Double) = Math.round(v * 100)
+        val toStore = items.filter { it.toStore }.sumOf { cents(it.remaining) }
+        val toHolder = items.filterNot { it.toStore }.sumOf { cents(it.remaining) }
+        var pool = minOf(toStore, toHolder)
+        return items.filter { it.toStore == (toStore > toHolder) }.mapNotNull { i ->
+            val used = minOf(pool, cents(i.remaining))
+            pool -= used
+            val left = cents(i.remaining) - used
+            if (left > 0) i.copy(remaining = left / 100.0, offset = used / 100.0) else null
+        }
+    }
+
     /** Cash that settles all of [items]: positive when the holder pays the store. */
     fun net(items: List<SettleItem>): Double = money(items.sumOf { if (it.toStore) it.remaining else -it.remaining })
 

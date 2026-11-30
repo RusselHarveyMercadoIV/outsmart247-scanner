@@ -67,7 +67,11 @@ fun SettlementScreen(container: AppContainer, onBack: () -> Unit) {
     LaunchedEffect(Unit) { load() }
 
     val d = data
-    val chosen = d?.items.orEmpty().filter { it.id in picked }
+    val open = Settlement.netted(d?.items.orEmpty())
+    val cancelled = d?.items.orEmpty().let { all ->
+        minOf(money(all.filter { it.toStore }.sumOf { it.remaining }), money(all.filterNot { it.toStore }.sumOf { it.remaining }))
+    }
+    val chosen = open.filter { it.id in picked }
     val net = Settlement.net(chosen)
     val cash = parseMoney(amountText)
     val lines = cash?.let { Settlement.lines(chosen, it) }
@@ -102,20 +106,24 @@ fun SettlementScreen(container: AppContainer, onBack: () -> Unit) {
                                 Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = RedDeep,
                             )
                         }
-                        listOf("Holder pays the store" to d.items.filter { it.toStore }, "Store pays the holder" to d.items.filterNot { it.toStore })
-                            .forEach { (title, group) ->
-                                if (group.isNotEmpty()) item { Text(title, Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = Slate) }
-                                items(group) { item ->
-                                    ItemRow(item, item.id in picked) {
-                                        if (!busy) {
-                                            picked = if (item.id in picked) picked - item.id else picked + item.id
-                                            val now = d.items.filter { it.id in picked }
-                                            amountText = if (now.isEmpty()) "" else plain(kotlin.math.abs(Settlement.net(now)))
-                                        }
-                                    }
+                        items(open) { item ->
+                            ItemRow(item, item.id in picked) {
+                                if (!busy) {
+                                    picked = if (item.id in picked) picked - item.id else picked + item.id
+                                    val now = open.filter { it.id in picked }
+                                    amountText = if (now.isEmpty()) "" else plain(kotlin.math.abs(Settlement.net(now)))
                                 }
                             }
-                        if (d.items.isEmpty()) item { Text("Nothing is unpaid.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodyLarge) }
+                        }
+                        if (cancelled > 0) item {
+                            Text(
+                                (if (open.isEmpty()) "${peso(cancelled)} cancelled out on each side."
+                                else if (open[0].toStore) "${peso(cancelled)} the store owed the holder is already deducted."
+                                else "${peso(cancelled)} the holder owed the store is already deducted."),
+                                Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = Slate,
+                            )
+                        }
+                        if (open.isEmpty()) item { Text("Nothing is unpaid.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodyLarge) }
                         if (d.other != 0.0) item {
                             Row(Modifier.padding(12.dp)) {
                                 Text("Paid ahead or not listed", Modifier.weight(1f), color = Slate)
@@ -198,7 +206,8 @@ private fun ItemRow(item: SettleItem, on: Boolean, onClick: () -> Unit) {
     val info = listOfNotNull(
         item.date.ifBlank { null },
         days?.let { if (it <= 0) "today" else if (it == 1L) "1 day" else "$it days" },
-        if (item.remaining < item.amount) "${peso(money(item.amount - item.remaining))} of ${peso(item.amount)} paid" else null,
+        money(item.amount - item.remaining - item.offset).takeIf { it > 0 }?.let { "${peso(it)} of ${peso(item.amount)} paid" },
+        if (item.offset > 0) "${peso(item.offset)} cancelled out" else null,
     ).joinToString(", ")
     Surface(
         onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { selected = on },
