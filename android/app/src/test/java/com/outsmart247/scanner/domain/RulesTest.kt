@@ -26,6 +26,7 @@ class RulesTest {
     @Test fun `gcash flows match the sheet history`() {
         assertEquals(GcashFlows(305.0, -300.0), Gcash.flows(GcashType.CASH_IN, FeePaid.CASH_ON_TOP, 300.0, 5.0))
         assertEquals(GcashFlows(-1285.0, 1300.0), Gcash.flows(GcashType.CASH_OUT, FeePaid.DEDUCTED, 1300.0, 15.0))
+        assertEquals(GcashFlows(-495.0, 500.0), Gcash.flows(GcashType.CASH_OUT, FeePaid.CASH_ON_TOP, 500.0, 5.0))
         assertEquals(GcashFlows(-500.0, 505.0), Gcash.flows(GcashType.CASH_OUT, FeePaid.VIA_GCASH_ON_TOP, 500.0, 5.0))
     }
 

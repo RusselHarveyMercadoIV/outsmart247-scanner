@@ -58,15 +58,16 @@ fun searchKey(text: String): String = text.lowercase().filter { it.isLetterOrDig
 
 enum class GcashType(val label: String) { CASH_IN("Cash-in"), CASH_OUT("Cash-out") }
 
-enum class FeePaid(val label: String) {
-    CASH_ON_TOP("Cash, on top"),
-    DEDUCTED("Deducted"),
-    VIA_GCASH_ON_TOP("Via GCash, on top");
+/** [label] is what the sheet says, [short] what the app's buttons say. */
+enum class FeePaid(val label: String, val short: String) {
+    CASH_ON_TOP("Cash, on top", "In cash"),
+    DEDUCTED("Deducted", "Deducted"),
+    VIA_GCASH_ON_TOP("Via GCash, on top", "In GCash");
 
     companion object {
         fun optionsFor(type: GcashType): List<FeePaid> = when (type) {
             GcashType.CASH_IN -> listOf(CASH_ON_TOP)
-            GcashType.CASH_OUT -> listOf(DEDUCTED, VIA_GCASH_ON_TOP)
+            GcashType.CASH_OUT -> listOf(DEDUCTED, CASH_ON_TOP, VIA_GCASH_ON_TOP)
         }
     }
 }
@@ -81,6 +82,8 @@ object Gcash {
     fun flows(type: GcashType, feePaid: FeePaid, amount: Double, fee: Double): GcashFlows = when {
         type == GcashType.CASH_IN && feePaid == FeePaid.CASH_ON_TOP -> GcashFlows(amount + fee, -amount)
         type == GcashType.CASH_OUT && feePaid == FeePaid.DEDUCTED -> GcashFlows(-(amount - fee), amount)
+        // The customer gets the whole amount and hands over the fee.
+        type == GcashType.CASH_OUT && feePaid == FeePaid.CASH_ON_TOP -> GcashFlows(-(amount - fee), amount)
         type == GcashType.CASH_OUT && feePaid == FeePaid.VIA_GCASH_ON_TOP -> GcashFlows(-amount, amount + fee)
         else -> throw IllegalArgumentException("Unsupported: ${type.label} / ${feePaid.label}")
     }

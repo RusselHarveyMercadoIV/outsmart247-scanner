@@ -111,7 +111,18 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (FeePaid.optionsFor(type).size > 1) Choices(FeePaid.optionsFor(type), feePaid, { it.label }, { feePaid = it })
+                    val cashIn = type == GcashType.CASH_IN
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (cashIn) "Customer pays the fee in cash" else "How is the fee paid?", style = MaterialTheme.typography.titleSmall)
+                        if (!cashIn) Choices(FeePaid.optionsFor(type), feePaid, { it.short }, { feePaid = it })
+                        val help = when {
+                            cashIn -> if (amount != null && fee != null) "${peso(amount)} to send plus the ${peso(fee)} fee." else null
+                            feePaid == FeePaid.DEDUCTED -> "The fee is taken out of the cash you give."
+                            feePaid == FeePaid.CASH_ON_TOP -> "Customer hands you the fee here at the store."
+                            else -> "Customer sends the fee together with the amount."
+                        }
+                        if (help != null) Text(help, style = MaterialTheme.typography.bodyMedium, color = Slate)
+                    }
                     Field("Fee (₱)", feeText ?: if (suggested > 0) suggested.toLong().toString() else "", KeyboardType.Decimal) { feeText = it }
                     if (valid && amount != null && fee != null) {
                         val flows = Gcash.flows(type, feePaid, amount, fee)
@@ -119,12 +130,17 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
                             Text(if (flows.wallet >= 0) "Receive in GCash" else "Send in GCash", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
                             Text(peso(kotlin.math.abs(flows.wallet)), style = MaterialTheme.typography.titleLarge)
                         }
+                        val feeInHand = !cashIn && feePaid == FeePaid.CASH_ON_TOP && fee > 0
+                        if (feeInHand) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Collect fee in cash", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
+                            Text(peso(fee), style = MaterialTheme.typography.titleLarge)
+                        }
                         Row(
                             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Yellow).padding(horizontal = 20.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(if (flows.drawer >= 0) "Collect cash" else "Give cash", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text(peso(kotlin.math.abs(flows.drawer)), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                            Text(if (flows.drawer >= 0 && !feeInHand) "Collect cash" else "Give cash", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(peso(if (feeInHand) amount else kotlin.math.abs(flows.drawer)), style = MaterialTheme.typography.displaySmall, maxLines = 1)
                         }
                     }
                     var details by rememberSaveable { mutableStateOf(false) }
@@ -164,9 +180,11 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
             title = { Text("${r.type} ${peso(r.amount)}") },
             text = {
                 Text(
-                    (if (flows.drawer >= 0) "Collect ${peso(flows.drawer)} cash from the customer." else "Give the customer ${peso(-flows.drawer)} cash.") +
+                    (if (r.type == GcashType.CASH_OUT.label && r.feePaid == FeePaid.CASH_ON_TOP.label)
+                        "Give the customer ${peso(r.amount)} cash." + (if (r.fee > 0) "\nCollect the ${peso(r.fee)} fee in cash." else "")
+                    else if (flows.drawer >= 0) "Collect ${peso(flows.drawer)} cash from the customer." else "Give the customer ${peso(-flows.drawer)} cash.") +
                         "\n" + (if (flows.wallet >= 0) "Receive ${peso(flows.wallet)} in GCash." else "Send ${peso(-flows.wallet)} in GCash.") +
-                        "\nFee ${peso(r.fee)} (${r.feePaid})",
+                        "\nFee ${peso(r.fee)} (${FeePaid.entries.first { it.label == r.feePaid }.short})",
                     style = MaterialTheme.typography.bodyLarge,
                 )
             },

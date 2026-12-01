@@ -406,6 +406,7 @@ function appendGcash_(sh, row) {
 function gcashFlows(type, feePaid, amount, fee) {
   if (type === 'Cash-in' && feePaid === 'Cash, on top') return { drawer: amount + fee, wallet: -amount };
   if (type === 'Cash-out' && feePaid === 'Deducted') return { drawer: -(amount - fee), wallet: amount };
+  if (type === 'Cash-out' && feePaid === 'Cash, on top') return { drawer: -(amount - fee), wallet: amount };
   if (type === 'Cash-out' && feePaid === 'Via GCash, on top') return { drawer: -amount, wallet: amount + fee };
   throw err_('BAD_REQUEST', 'Unsupported type / fee paid: ' + type + ' / ' + feePaid);
 }

@@ -158,6 +158,11 @@ test('recordGcash computes drawer and wallet', () => {
   assert.deepEqual(row.slice(2, 13), ['GMX0ABCDEF12', 'Cash-out', 1300, 15, 'Deducted', -1285, 1300, '1047556081877', '', 'Scanner', '']);
   assert.equal(sheet('GCash').formats['2,10'], '@');
 
+  const inPerson = call({ action: 'recordGcash', txnId: 'GMX0ABCDEF14', date: '2026-11-28', time: '09:00:00',
+    type: 'Cash-out', amount: 500, fee: 5, feePaid: 'Cash, on top' });
+  assert.equal(inPerson.ok, true, inPerson.message);
+  assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF14').slice(3, 9), ['Cash-out', 500, 5, 'Cash, on top', -495, 500]);
+
   const bad = call({ action: 'recordGcash', txnId: 'GMX0ABCDEF13', date: '2026-11-28', time: '09:00:00',
     type: 'Cash-in', amount: 100, fee: 5, feePaid: 'Deducted' });
   assert.equal(bad.error, 'BAD_REQUEST');
