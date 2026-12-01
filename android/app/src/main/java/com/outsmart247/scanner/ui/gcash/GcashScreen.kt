@@ -113,7 +113,7 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
                 ) {
                     val cashIn = type == GcashType.CASH_IN
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (cashIn) "Customer pays the fee in cash" else "How is the fee paid?", style = MaterialTheme.typography.titleSmall)
+                        Text(if (cashIn) "Customer pays the fee in person" else "How is the fee paid?", style = MaterialTheme.typography.titleSmall)
                         if (!cashIn) Choices(FeePaid.optionsFor(type), feePaid, { it.short }, { feePaid = it })
                         val help = when {
                             cashIn -> if (amount != null && fee != null) "${peso(amount)} to send plus the ${peso(fee)} fee." else null
@@ -132,7 +132,7 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
                         }
                         val feeInHand = !cashIn && feePaid == FeePaid.CASH_ON_TOP && fee > 0
                         if (feeInHand) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Collect fee in cash", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
+                            Text("Collect fee in person", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Slate)
                             Text(peso(fee), style = MaterialTheme.typography.titleLarge)
                         }
                         Row(
@@ -181,7 +181,7 @@ fun GcashScreen(container: AppContainer, onBack: () -> Unit, onSettlement: () ->
             text = {
                 Text(
                     (if (r.type == GcashType.CASH_OUT.label && r.feePaid == FeePaid.CASH_ON_TOP.label)
-                        "Give the customer ${peso(r.amount)} cash." + (if (r.fee > 0) "\nCollect the ${peso(r.fee)} fee in cash." else "")
+                        "Give the customer ${peso(r.amount)} cash." + (if (r.fee > 0) "\nCollect the ${peso(r.fee)} fee in person." else "")
                     else if (flows.drawer >= 0) "Collect ${peso(flows.drawer)} cash from the customer." else "Give the customer ${peso(-flows.drawer)} cash.") +
                         "\n" + (if (flows.wallet >= 0) "Receive ${peso(flows.wallet)} in GCash." else "Send ${peso(-flows.wallet)} in GCash.") +
                         "\nFee ${peso(r.fee)} (${FeePaid.entries.first { it.label == r.feePaid }.short})",

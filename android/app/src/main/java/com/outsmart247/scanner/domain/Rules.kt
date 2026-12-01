@@ -60,7 +60,7 @@ enum class GcashType(val label: String) { CASH_IN("Cash-in"), CASH_OUT("Cash-out
 
 /** [label] is what the sheet says, [short] what the app's buttons say. */
 enum class FeePaid(val label: String, val short: String) {
-    CASH_ON_TOP("Cash, on top", "In cash"),
+    CASH_ON_TOP("Cash, on top", "In person"),
     DEDUCTED("Deducted", "Deducted"),
     VIA_GCASH_ON_TOP("Via GCash, on top", "In GCash");
 
