@@ -83,6 +83,8 @@ import com.outsmart247.scanner.domain.parseMoney
 import com.outsmart247.scanner.domain.peso
 import com.outsmart247.scanner.ui.scan.CameraScanner
 import com.outsmart247.scanner.ui.search.ProductRow
+import com.outsmart247.scanner.ui.scan.ScanArea
+import com.outsmart247.scanner.ui.scan.scanArea
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -135,8 +137,9 @@ fun CheckoutScreen(container: AppContainer, onNavigate: (String) -> Unit, onBack
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(if (shortScreen) 140.dp else 176.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                 if (hasCamera) {
-                    CameraScanner(onBarcode = { scans.tryEmit(it) }, modifier = Modifier.fillMaxSize())
-                    ScanFrame(Yellow, Modifier.statusBarsPadding().padding(top = 12.dp).fillMaxWidth(0.55f).height(84.dp))
+                    val area = remember { ScanArea() }
+                    CameraScanner(onBarcode = { scans.tryEmit(it) }, area = area, modifier = Modifier.fillMaxSize())
+                    ScanFrame(Yellow, Modifier.statusBarsPadding().padding(top = 12.dp).fillMaxWidth(0.55f).height(84.dp).scanArea(area))
                 } else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
                 Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BackButton(onBack, color = CharcoalSoft, content = Color.White)

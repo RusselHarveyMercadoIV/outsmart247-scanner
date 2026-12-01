@@ -162,12 +162,13 @@ fun ScanScreen(container: AppContainer, onNavigate: (String) -> Unit) {
             // ---- camera ----
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 if (hasCamera) {
-                    CameraScanner(onBarcode = vm::onBarcode, torchOn = torch, modifier = Modifier.fillMaxSize())
+                    val area = remember { ScanArea() }
+                    CameraScanner(onBarcode = vm::onBarcode, area = area, torchOn = torch, modifier = Modifier.fillMaxSize())
                     Column(
                         Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        ScanFrame(if (r is ScanResult.Found) GreenBright else Yellow, Modifier.fillMaxWidth(0.74f).weight(1f, fill = false).height(170.dp))
+                        ScanFrame(if (r is ScanResult.Found) GreenBright else Yellow, Modifier.fillMaxWidth(0.74f).weight(1f, fill = false).height(170.dp).scanArea(area))
                         if (r == null) Text(
                             "Scan to check a price", Modifier.padding(top = 14.dp, bottom = 10.dp).clip(CircleShape)
                                 .background(Charcoal.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 6.dp),

@@ -61,6 +61,11 @@ import com.outsmart247.scanner.data.local.ProductEntity
 import com.outsmart247.scanner.domain.linkableBarcode
 import com.outsmart247.scanner.domain.peso
 import com.outsmart247.scanner.ui.scan.CameraScanner
+import com.outsmart247.scanner.ui.scan.ScanArea
+import com.outsmart247.scanner.ui.scan.scanArea
+import com.outsmart247.scanner.ui.common.ScanFrame
+import com.outsmart247.scanner.ui.theme.Yellow
+import androidx.compose.foundation.layout.height
 import com.outsmart247.scanner.ui.search.ProductRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -245,8 +250,11 @@ private fun BarcodeStep(s: LinkState, onBarcode: (String) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            if (hasCamera) CameraScanner(onBarcode = onBarcode, modifier = Modifier.fillMaxSize())
-            else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+            if (hasCamera) {
+                val area = remember { ScanArea() }
+                CameraScanner(onBarcode = onBarcode, area = area, modifier = Modifier.fillMaxSize())
+                ScanFrame(Yellow, Modifier.fillMaxWidth(0.74f).height(170.dp).scanArea(area))
+            } else Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
         }
         s.error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
         Row(
