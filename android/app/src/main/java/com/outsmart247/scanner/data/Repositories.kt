@@ -8,6 +8,7 @@ import com.outsmart247.scanner.data.remote.ApiException
 import com.outsmart247.scanner.data.remote.GcashRequest
 import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
 import com.outsmart247.scanner.data.remote.ProductDto
+import com.outsmart247.scanner.data.remote.SaleItem
 import com.outsmart247.scanner.data.remote.SaleRequest
 import com.outsmart247.scanner.data.remote.SettlementRequest
 import com.outsmart247.scanner.data.remote.SettlementResult
@@ -154,13 +155,18 @@ class OutboxRepository(
 
     suspend fun delete(id: String) = dao.delete(id)
 
-    suspend fun enqueueSale(req: SaleRequest) {
-        dao.insert(OutboxEntity(req.saleId, "recordSale", api.json.encodeToString(req), System.currentTimeMillis()))
-        onEnqueued()
-    }
+    suspend fun enqueueSale(req: SaleRequest) = enqueueWithStock(req.saleId, "recordSale", api.json.encodeToString(req), req.items)
 
-    suspend fun enqueueTerminalSale(req: TerminalSaleRequest) {
-        dao.insert(OutboxEntity(req.saleId, "recordTerminalSale", api.json.encodeToString(req), System.currentTimeMillis()))
+    suspend fun enqueueTerminalSale(req: TerminalSaleRequest) =
+        enqueueWithStock(req.saleId, "recordTerminalSale", api.json.encodeToString(req), req.items)
+
+    private suspend fun enqueueWithStock(id: String, action: String, payload: String, items: List<SaleItem>) {
+        db.withTransaction {
+            val queued = dao.insert(OutboxEntity(id, action, payload, System.currentTimeMillis())) != -1L // not already queued
+            if (queued) items.filter { it.category.isNotEmpty() }.forEach {
+                db.products().deductStock("${it.category}#${it.row}", it.product, it.brand, it.size, it.qty)
+            }
+        }
         onEnqueued()
     }
 

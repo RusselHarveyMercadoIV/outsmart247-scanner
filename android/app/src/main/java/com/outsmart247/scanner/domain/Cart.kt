@@ -15,9 +15,15 @@ fun parseMoney(text: String): Double? {
 /** Keeps free text from being read as a formula by the sheet. */
 fun plainText(text: String): String = text.trim().trimStart('=', '+', ' ')
 
-/** product/brand/size are written to the Sales tab verbatim (Sales Calc matches on them). */
+/**
+ * product/brand/size are written to the Sales tab verbatim (Sales Calc matches on them). [category] and [row] say where
+ * its stock is; empty for services.
+ */
 @Serializable
-data class CartLine(val product: String, val brand: String, val size: String, val price: Double, val qty: Int) {
+data class CartLine(
+    val product: String, val brand: String, val size: String, val price: Double, val qty: Int,
+    val category: String = "", val row: Int = 0,
+) {
     val total get() = money(price * qty)
     fun sameItem(o: CartLine) = product == o.product && brand == o.brand && size == o.size && price == o.price
 }

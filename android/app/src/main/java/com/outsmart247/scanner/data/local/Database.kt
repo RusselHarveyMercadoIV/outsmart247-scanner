@@ -70,6 +70,10 @@ interface ProductDao {
     @Query("SELECT price FROM products WHERE product = :product AND brand = :brand AND size = :size AND price IS NOT NULL")
     suspend fun prices(product: String, brand: String, size: String): List<Double>
 
+    /** Takes sold items off this phone's stock count until the next sync brings the sheet's. */
+    @Query("UPDATE products SET qty = qty - :qty WHERE product = :product AND brand = :brand AND size = :size AND qty IS NOT NULL AND id = :id")
+    suspend fun deductStock(id: String, product: String, brand: String, size: String, qty: Double)
+
     @Query("DELETE FROM products")
     suspend fun clearProducts()
 
@@ -97,7 +101,7 @@ interface ProductDao {
 @Dao
 interface OutboxDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(item: OutboxEntity)
+    suspend fun insert(item: OutboxEntity): Long
 
     @Query("SELECT * FROM outbox WHERE failed = 0 ORDER BY createdAt")
     suspend fun pending(): List<OutboxEntity>

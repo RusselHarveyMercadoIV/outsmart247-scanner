@@ -53,7 +53,10 @@ data class ProductsResult(val categories: List<String> = emptyList(), val produc
 data class PingResult(val sheetTitle: String = "", val timeZone: String = "")
 
 @Serializable
-data class SaleItem(val product: String, val brand: String, val size: String, val qty: Double, val price: Double)
+data class SaleItem(
+    val product: String, val brand: String, val size: String, val qty: Double, val price: Double,
+    val category: String = "", val row: Int = 0,
+)
 
 @Serializable
 data class SaleRequest(

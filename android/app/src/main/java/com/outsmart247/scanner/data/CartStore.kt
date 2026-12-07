@@ -30,6 +30,8 @@ data class StoreTime(val date: String, val time: String) {
     }
 }
 
+private fun saleItem(l: CartLine) = SaleItem(l.product, l.brand, l.size, l.qty.toDouble(), l.price, l.category, l.row)
+
 /** The sale being rung up. Saved on every change so it survives the app being closed. Main thread only. */
 class CartStore(context: Context, private val outbox: OutboxRepository) {
     private val prefs = context.getSharedPreferences("cart", Context.MODE_PRIVATE)
@@ -60,7 +62,7 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
         if (price == null) needsPrice.value = p else add(p, price)
     }
 
-    fun add(p: ProductEntity, price: Double) = add(CartLine(p.product, p.brand, p.size, price, 1))
+    fun add(p: ProductEntity, price: Double) = add(CartLine(p.product, p.brand, p.size, price, 1, p.category, p.row))
     fun add(line: CartLine) = set(cart.value.add(line))
     fun setQty(line: CartLine, qty: Int) = set(cart.value.setQty(line, qty))
     fun clear() = set(Cart())
@@ -74,7 +76,7 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
         try {
             val t = StoreTime.now()
             outbox.enqueueSale(
-                SaleRequest(c.saleId, t.date, t.time, cash, c.lines.map { SaleItem(it.product, it.brand, it.size, it.qty.toDouble(), it.price) })
+                SaleRequest(c.saleId, t.date, t.time, cash, c.lines.map(::saleItem))
             )
             set(Cart())
             return c
@@ -92,7 +94,7 @@ class CartStore(context: Context, private val outbox: OutboxRepository) {
         try {
             val t = StoreTime.now()
             outbox.enqueueTerminalSale(
-                TerminalSaleRequest(c.saleId, t.date, t.time, c.lines.map { SaleItem(it.product, it.brand, it.size, it.qty.toDouble(), it.price) }, charged, refNo)
+                TerminalSaleRequest(c.saleId, t.date, t.time, c.lines.map(::saleItem), charged, refNo)
             )
             set(Cart())
             return c

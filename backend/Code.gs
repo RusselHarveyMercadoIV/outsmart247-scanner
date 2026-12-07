@@ -201,7 +201,8 @@ function linkBarcode_(req) {
 
 /**
  * Appends one sale (one row per item) to the Sales tab.
- * req: { saleId, date: 'yyyy-mm-dd', time: 'HH:mm:ss', cash, items: [{ product, brand, size, qty, price }] }
+ * req: { saleId, date: 'yyyy-mm-dd', time: 'HH:mm:ss', cash, items: [{ product, brand, size, qty, price, category?, row? }] }
+ * Each item's Qty (stock) on its category tab goes down by what was sold, once per sale.
  */
 function recordSale_(req) {
   var sale = parseSale_(req);
@@ -220,7 +221,7 @@ function parseSale_(req) {
     if (!str_(it.product) || !(qty > 0) || !(price >= 0)) throw err_('BAD_REQUEST', 'Invalid item: ' + JSON.stringify(it));
     var lineTotal = round2_(qty * price);
     total = round2_(total + lineTotal);
-    return [str_(it.product), str_(it.brand), str_(it.size), qty, price, lineTotal];
+    return [str_(it.product), str_(it.brand), str_(it.size), qty, price, lineTotal, str_(it.category), Number(it.row) || 0];
   });
   var hasCash = req.cash !== null && req.cash !== undefined && req.cash !== '';
   var cash = hasCash ? Number(req.cash) : '';
@@ -245,7 +246,36 @@ function appendSale_(s) {
   sh.getRange(start, 1, rows.length, 1).setNumberFormat('yyyy-mm-dd');
   sh.getRange(start, 2, rows.length, 1).setNumberFormat('h:mm:ss');
   sh.getRange(start, 1, rows.length, SALES_COLS).setValues(rows);
+  deductStock_(s.lines);
   return { ok: true, duplicate: false, saleId: s.saleId, total: s.total, change: s.change, row: start };
+}
+
+/**
+ * Lowers each sold product's Qty. Skips services, products not on a category tab, and Qty cells that are blank,
+ * not a number or a formula. Stock can go below 0, which shows the count on the sheet was off.
+ */
+function deductStock_(lines) {
+  var ss = sheet_(), colsOf = {}, all = null;
+  function cols(sh) {
+    var n = sh.getName();
+    if (!(n in colsOf)) colsOf[n] = categoryColumns_(sh);
+    return colsOf[n];
+  }
+  lines.forEach(function (l) {
+    if (l[1] === 'Service') return;
+    var item = { product: l[0], brand: l[1], size: l[2], row: l[7] };
+    var named = l[6] ? ss.getSheetByName(l[6]) : null;
+    var tabs = named ? [named] : (all = all || ss.getSheets());
+    for (var i = 0; i < tabs.length; i++) {
+      var c = cols(tabs[i]);
+      var row = c ? findProductRow_(tabs[i], c, item) : 0;
+      if (!row) continue;
+      var cell = tabs[i].getRange(row, c.qty + 1);
+      var stock = cell.getValue();
+      if (!cell.getFormula() && typeof stock === 'number') cell.setValue(round2_(stock - l[3]));
+      return;
+    }
+  });
 }
 
 /**

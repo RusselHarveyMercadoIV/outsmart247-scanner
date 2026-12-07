@@ -32,6 +32,7 @@ function makeSheet(name, rows) {
           return out;
         },
         getValue() { return this.getValues()[0][0]; },
+        getFormula() { return ''; },
         setValues(vals) {
           vals.forEach((line, r) => {
             while (data.length < row + r) data.push([]);
@@ -129,6 +130,7 @@ test('recordSale appends rows in the existing format and is idempotent', () => {
   const res = call(req);
   assert.equal(res.ok, true, res.message);
   assert.equal(res.total, 41);
+  assert.equal(sheet('Snacks').data[4][3], 25); // Oreo stock 27 - 2
   const s = sheet('Sales');
   assert.equal(s.getLastRow(), 4);
   assert.deepEqual(s.data[2], [46354, (17 * 3600 + 5 * 60 + 9) / 86400, 'SMX0ABCDEF12', 'Oreo Chocolate', 'Oreo',
@@ -140,6 +142,23 @@ test('recordSale appends rows in the existing format and is idempotent', () => {
   const again = call(req);
   assert.equal(again.duplicate, true);
   assert.equal(s.getLastRow(), 4);
+  assert.equal(sheet('Snacks').data[4][3], 25); // not taken twice
+});
+
+test('a sale uses the row the app sends, finds moved rows, and skips blank stock', () => {
+  const { call, sheet } = load();
+  const snacks = sheet('Snacks').data;
+  snacks[6][3] = '';
+  const res = call({ action: 'recordSale', saleId: 'SMX0ABCDEF19', date: '2026-11-28', time: '10:00:00', cash: 200, items: [
+    { product: 'Rebisco Crackers', brand: 'Rebisco', size: 'Per piece (pack of 10)', qty: 3, price: 8, category: 'Snacks', row: 8 },
+    { product: 'Choco Mucho Dark', brand: 'Choco Mucho', size: 'Per piece (pack of 10)', qty: 1, price: 12, category: 'Snacks', row: 9 },
+    { product: 'Rebisco Crackers', brand: 'Rebisco', size: 'Pack of 10', qty: 1, price: 78, category: 'Snacks', row: 7 },
+    { product: 'Unknown', brand: '', size: '', qty: 1, price: 1 },
+  ] });
+  assert.equal(res.ok, true, res.message);
+  assert.equal(snacks[7][3], 17);
+  assert.equal(snacks[5][3], 19); // row 9 is another product, so it was looked up
+  assert.equal(snacks[6][3], '');
 });
 
 test('recordSale rejects cash below total', () => {
@@ -215,7 +234,7 @@ test('linkBarcode finds the product when its row moved', () => {
 });
 
 const terminalSale = (id, price) => ({ action: 'recordTerminalSale', saleId: id, date: '2026-11-30', time: '10:00:00', charged: price + 3,
-  refNo: '00123', items: [{ product: 'Oreo Chocolate', brand: 'Oreo', size: 'x', qty: 1, price }] });
+  refNo: '00123', items: [{ product: 'Oreo Chocolate', brand: 'Oreo', size: '26.25g (pack of 9)', qty: 1, price }] });
 
 test('terminal sale writes the sale and what the holder owes, once, with no fee income', () => {
   const { call, sheet } = load();
@@ -229,6 +248,7 @@ test('terminal sale writes the sale and what the holder owes, once, with no fee 
   assert.equal(call(terminalSale('SMX0ABCDEF12', 65)).duplicate, false);
   assert.equal(sheet('Sales').getLastRow(), 3);
   assert.equal(sheet('GCash').getLastRow(), 2);
+  assert.equal(sheet('Snacks').data[4][3], 26); // one Oreo, taken once
   assert.equal(call({ ...terminalSale('SMX0ABCDEF13', 65), charged: 60 }).error, 'BAD_REQUEST');
 });
 
