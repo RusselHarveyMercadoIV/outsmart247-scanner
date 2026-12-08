@@ -19,6 +19,7 @@ object Ids {
 
     fun settlement(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("P", nowMs, random)
 
+    fun load(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("L", nowMs, random)
     fun link(nowMs: Long = System.currentTimeMillis(), random: Random = Random.Default) = make("L", nowMs, random)
 
     private fun make(prefix: String, nowMs: Long, random: Random): String {

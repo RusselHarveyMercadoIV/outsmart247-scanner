@@ -39,7 +39,7 @@ data class BarcodeEntity(val barcode: String, val productId: String)
 @Entity(tableName = "outbox")
 data class OutboxEntity(
     @PrimaryKey val id: String,
-    /** backend action: recordSale | recordTerminalSale | recordGcash | linkBarcode */
+    /** backend action: recordSale | recordTerminalSale | recordGcash | recordLoad | linkBarcode */
     val action: String,
     val payload: String,
     val createdAt: Long,

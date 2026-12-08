@@ -72,6 +72,8 @@ function load() {
     makeSheet('GCash', [
       ['Date', 'Time', 'Txn ID', 'Type', 'Amount', 'Fee', 'Fee Paid', 'Cash Drawer', 'GCash Wallet', 'Ref No.', 'Customer No.', 'Device', 'Notes'],
     ]),
+    makeSheet('Load', [['Date', 'Time', 'Load ID', 'Load Amount', 'Charge', 'GCash Fee', 'Profit', 'Cash Drawer', 'GCash Wallet',
+      'Customer No.', 'Device', 'Notes']]),
     makeSheet('GCash Settlement', [['GCash settlement'], [], [], ['Inputs'], ['Starting balance', 2500], ['Count from row', 2],
       [], [], [], [], [], [], [], [], [], ['Settlements'], ['Date', 'Direction', 'Amount', 'Note']]),
   ];
@@ -182,17 +184,6 @@ test('recordGcash computes drawer and wallet', () => {
   assert.equal(inPerson.ok, true, inPerson.message);
   assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF14').slice(3, 9), ['Cash-out', 500, 5, 'Cash, on top', -495, 500]);
 
-  const loadTx = (id, amount, fee, gcashFee) => call({ action: 'recordGcash', txnId: id, date: '2026-11-28', time: '09:00:00',
-    type: 'Load', amount, fee, feePaid: 'Cash, on top', customerNo: '09171234567', gcashFee });
-  assert.equal(loadTx('GMX0ABCDEF15', 50, 5, 1).ok, true);
-  assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF15').slice(3, 13),
-    ['Load', 50, 4, 'Cash, on top', 55, -51, '', '09171234567', 'Scanner', 'Charge 5, GCash fee 1']);
-  assert.equal(loadTx('GMX0ABCDEF16', 99, 7, 0).ok, true);
-  assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF16').slice(5, 9), [7, 'Cash, on top', 106, -99]);
-  assert.equal(loadTx('GMX0ABCDEF17', 100, 10, 0).ok, true);
-  assert.equal(loadTx('GMX0ABCDEF18', 100, 5, 1).error, 'BAD_REQUEST');
-  assert.equal(loadTx('GMX0ABCDEF19', 20, 5, 2).error, 'BAD_REQUEST');
-
   const bad = call({ action: 'recordGcash', txnId: 'GMX0ABCDEF13', date: '2026-11-28', time: '09:00:00',
     type: 'Cash-in', amount: 100, fee: 5, feePaid: 'Deducted' });
   assert.equal(bad.error, 'BAD_REQUEST');
@@ -300,4 +291,31 @@ test('paying more than one item is worth pays the oldest next, and leftovers sho
   sheet('GCash Settlement').data.push([46354, 'Holder paid store', 2600, '']);
   const s = call({ action: 'settlement' });
   assert.deepEqual([s.balance, s.other, s.items.length], [-100, -100, 0]);
+});
+
+test('recordLoad writes the Load tab, checks the charge, and loads count in the settlement', () => {
+  const { call, sheet } = load();
+  const loadTx = (id, amount, charge, gcashFee, date = '2026-11-28') => call({ action: 'recordLoad', loadId: id, date, time: '09:00:00',
+    amount, charge, gcashFee, customerNo: '09171234567' });
+  assert.equal(loadTx('LMX0ABCDEF15', 50, 5, 1).ok, true);
+  assert.deepEqual(sheet('Load').data[1].slice(2), ['LMX0ABCDEF15', 50, 5, 1, 4, 55, -51, '09171234567', 'Scanner', '']);
+  assert.equal(sheet('Load').formats['2,10'], '@');
+  assert.equal(loadTx('LMX0ABCDEF15', 50, 5, 1).duplicate, true);
+  assert.equal(loadTx('LMX0ABCDEF16', 99, 7, 0).ok, true);
+  assert.deepEqual(sheet('Load').data[2].slice(3, 9), [99, 7, 0, 7, 106, -99]);
+  assert.equal(loadTx('LMX0ABCDEF17', 100, 10, 0, '2026-11-27').ok, true);
+  assert.equal(loadTx('LMX0ABCDEF18', 100, 5, 1).error, 'BAD_REQUEST');
+  assert.equal(loadTx('LMX0ABCDEF19', 20, 5, 2).error, 'BAD_REQUEST');
+  assert.equal(call({ action: 'recordGcash', txnId: 'GMX0ABCDEF20', date: '2026-11-28', time: '09:00:00',
+    type: 'Load', amount: 50, fee: 5, feePaid: 'Cash, on top' }).error, 'BAD_REQUEST');
+
+  const res = call({ action: 'settlement' });
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.balance, 2500 - 51 - 99 - 100);
+  assert.deepEqual(res.items.map((i) => [i.id, i.type, i.direction, i.amount]), [
+    ['EARLIER', 'Earlier balance', 'Holder paid store', 2500],
+    ['LMX0ABCDEF17', 'Load', 'Store paid holder', 100],
+    ['LMX0ABCDEF15', 'Load', 'Store paid holder', 51],
+    ['LMX0ABCDEF16', 'Load', 'Store paid holder', 99],
+  ]);
 });

@@ -41,8 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.StoreTime
-import com.outsmart247.scanner.data.remote.GcashRequest
-import com.outsmart247.scanner.domain.FeePaid
+import com.outsmart247.scanner.data.remote.LoadRequest
 import com.outsmart247.scanner.domain.Ids
 import com.outsmart247.scanner.domain.Load
 import com.outsmart247.scanner.domain.parseMoney
@@ -66,7 +65,7 @@ fun LoadScreen(container: AppContainer, onBack: () -> Unit) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var gcashFee by rememberSaveable { mutableStateOf(true) }
     var customerNo by rememberSaveable { mutableStateOf("") }
-    var confirming by remember { mutableStateOf<GcashRequest?>(null) }
+    var confirming by remember { mutableStateOf<LoadRequest?>(null) }
     var saving by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -137,9 +136,9 @@ fun LoadScreen(container: AppContainer, onBack: () -> Unit) {
                     onClick = {
                         if (amount != null && charge != null) {
                             val t = StoreTime.now()
-                            confirming = GcashRequest(
-                                Ids.gcash(), t.date, t.time, Load.TYPE, amount, charge, FeePaid.CASH_ON_TOP.label,
-                                customerNo = customerNo.filter { it.isDigit() || it == '+' }, gcashFee = fee,
+                            confirming = LoadRequest(
+                                Ids.load(), t.date, t.time, amount, charge, fee,
+                                customerNo = customerNo.filter { it.isDigit() || it == '+' },
                             )
                         }
                     },
@@ -157,7 +156,7 @@ fun LoadScreen(container: AppContainer, onBack: () -> Unit) {
             title = { Text("Load ${peso(r.amount)}") },
             text = {
                 Text(
-                    "Collect ${peso(r.amount + r.fee)} cash from the customer." +
+                    "Collect ${peso(r.amount + r.charge)} cash from the customer." +
                         "\nSend ${peso(r.amount)} load from the GCash holder's account" +
                         (if (r.gcashFee > 0) " (GCash takes ${peso(r.gcashFee)})." else ".") +
                         (if (r.customerNo.isNotEmpty()) "\nTo ${r.customerNo}" else ""),
@@ -168,7 +167,7 @@ fun LoadScreen(container: AppContainer, onBack: () -> Unit) {
                 Button(enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = Ink), onClick = {
                     saving = true
                     scope.launch {
-                        val error = runCatching { container.outbox.enqueueGcash(r) }.exceptionOrNull()
+                        val error = runCatching { container.outbox.enqueueLoad(r) }.exceptionOrNull()
                         container.feedback.play(if (error == null) Cue.SAVED else Cue.ERROR)
                         saving = false
                         confirming = null

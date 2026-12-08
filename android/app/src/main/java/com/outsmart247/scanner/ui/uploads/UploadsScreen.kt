@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.outsmart247.scanner.AppContainer
 import com.outsmart247.scanner.data.local.OutboxEntity
 import com.outsmart247.scanner.data.remote.GcashRequest
+import com.outsmart247.scanner.data.remote.LoadRequest
 import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
 import com.outsmart247.scanner.data.remote.SaleRequest
 import com.outsmart247.scanner.data.remote.TerminalSaleRequest
@@ -49,12 +50,15 @@ private fun describe(item: OutboxEntity): String = runCatching {
     } else if (item.action == "recordTerminalSale") {
         val r = json.decodeFromString<TerminalSaleRequest>(item.payload)
         "Terminal sale, charged ${peso(r.charged)}: " + r.items.joinToString { "${it.qty.toInt()}× ${it.product}" }
+    } else if (item.action == "recordLoad") {
+        val r = json.decodeFromString<LoadRequest>(item.payload)
+        "Load ${peso(r.amount)}, charge ${peso(r.charge)}" + if (r.customerNo.isNotEmpty()) " to ${r.customerNo}" else ""
     } else if (item.action == "linkBarcode") {
         val r = json.decodeFromString<LinkBarcodeRequest>(item.payload)
         "Link ${r.barcode} to " + listOf(r.product, r.brand, r.size).filter { it.isNotBlank() }.joinToString(", ")
     } else {
         val r = json.decodeFromString<GcashRequest>(item.payload)
-        if (r.type == "Load") "Load ${peso(r.amount)}, charge ${peso(r.fee)}" else "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"
+        "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"
     }
 }.getOrDefault(item.id)
 

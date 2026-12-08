@@ -7,6 +7,7 @@ import com.outsmart247.scanner.data.local.ProductEntity
 import com.outsmart247.scanner.data.remote.ApiException
 import com.outsmart247.scanner.data.remote.GcashRequest
 import com.outsmart247.scanner.data.remote.LinkBarcodeRequest
+import com.outsmart247.scanner.data.remote.LoadRequest
 import com.outsmart247.scanner.data.remote.ProductDto
 import com.outsmart247.scanner.data.remote.SaleItem
 import com.outsmart247.scanner.data.remote.SaleRequest
@@ -167,6 +168,11 @@ class OutboxRepository(
                 db.products().deductStock("${it.category}#${it.row}", it.product, it.brand, it.size, it.qty)
             }
         }
+        onEnqueued()
+    }
+
+    suspend fun enqueueLoad(req: LoadRequest) {
+        dao.insert(OutboxEntity(req.loadId, "recordLoad", api.json.encodeToString(req), System.currentTimeMillis()))
         onEnqueued()
     }
 

@@ -96,8 +96,19 @@ data class GcashRequest(
     val refNo: String = "",
     val customerNo: String = "",
     val notes: String = "",
-    /** Load only: what GCash took for sending it (0 or 1). [fee] is then the store's charge. */
-    val gcashFee: Double = 0.0,
+)
+
+/** Prepaid load sent from the GCash holder's account. [charge] is the store's, collected in cash; [gcashFee] is 0 or 1. */
+@Serializable
+data class LoadRequest(
+    val loadId: String,
+    val date: String,
+    val time: String,
+    val amount: Double,
+    val charge: Double,
+    val gcashFee: Double,
+    val customerNo: String = "",
+    val notes: String = "",
 )
 
 @Serializable
