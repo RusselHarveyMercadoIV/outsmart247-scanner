@@ -89,6 +89,22 @@ object Gcash {
     }
 }
 
+/** Prepaid load sent from the GCash holder's account. */
+object Load {
+    const val TYPE = "Load"
+
+    /** ₱1 to ₱99 is a small load; its charge depends on whether GCash takes ₱1. */
+    fun isSmall(amount: Double) = amount < 100
+
+    /** The store's charge, collected in cash on top of the load. [gcashFee] is what GCash took (0 or 1). */
+    fun charge(amount: Double, gcashFee: Double): Double = when {
+        amount <= 0 -> 0.0
+        !isSmall(amount) -> 10.0
+        gcashFee >= 1 -> 5.0
+        else -> 7.0
+    }
+}
+
 object Terminal {
     /**
      * GCash takes 3% of the whole amount charged (fee included), so the fee is 3/97 of the total, rounded up to

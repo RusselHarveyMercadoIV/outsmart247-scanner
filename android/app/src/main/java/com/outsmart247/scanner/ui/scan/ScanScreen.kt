@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material3.HorizontalDivider
@@ -251,6 +252,7 @@ private fun HomeActions(sale: String, onNavigate: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile("GCash", Icons.Filled.SwapHoriz, Green, Color.White, Modifier.weight(1f)) { onNavigate(Routes.GCASH) }
         Tile("Print", Icons.Outlined.Print, Yellow, Ink, Modifier.weight(1f)) { onNavigate(Routes.PRINT) }
+        Tile("Load", Icons.Filled.PhoneAndroid, Ink, Color.White, Modifier.weight(1f)) { onNavigate(Routes.LOAD) }
     }
 }
 
@@ -259,7 +261,7 @@ private fun Tile(label: String, icon: ImageVector, color: Color, content: Color,
     val cue = LocalFeedback.current
     Surface(onClick = { cue(Cue.CLICK); onClick() }, modifier = modifier, color = color, contentColor = content, shape = MaterialTheme.shapes.large) {
         Column(
-            Modifier.heightIn(min = 116.dp).padding(horizontal = 20.dp, vertical = 18.dp),
+            Modifier.heightIn(min = 116.dp).padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp))

@@ -20,6 +20,7 @@ var SETTLEMENT_TAB = 'GCash Settlement';
 var SETTLEMENT_FIRST_ROW = 18; // B5 = starting balance, B6 = first GCash row that counts
 var TO_STORE = 'Holder paid store', TO_HOLDER = 'Store paid holder';
 var TERMINAL_TYPE = 'Terminal';
+var LOAD_TYPE = 'Load';
 var EARLIER_ID = 'EARLIER'; // the starting balance, as an item that can be settled
 var ID_SCAN_ROWS = 3000; // how far back to look for an existing Sale/Txn ID (idempotency)
 
@@ -335,7 +336,7 @@ function settlementState_() {
   if (last >= from) {
     gc.getRange(from, 1, last - from + 1, 9).getValues().forEach(function (r, i) {
       var type = str_(r[3]), wallet = num_(r[8]) || 0;
-      if (type !== 'Cash-in' && type !== 'Cash-out' && type !== TERMINAL_TYPE) return;
+      if (type !== 'Cash-in' && type !== 'Cash-out' && type !== TERMINAL_TYPE && type !== LOAD_TYPE) return;
       balance += wallet;
       add(str_(r[2]) || 'ROW' + (from + i), type, dateText_(r[0], tz), wallet);
     });
@@ -402,21 +403,33 @@ function recordSettlement_(req) {
 
 /**
  * Appends one GCash transaction. Cash Drawer / GCash Wallet are computed here.
- * req: { txnId, date, time, type: 'Cash-in'|'Cash-out', amount, fee, feePaid, refNo, customerNo, notes }
+ * req: { txnId, date, time, type: 'Cash-in'|'Cash-out'|'Load', amount, fee, feePaid, refNo, customerNo, notes, gcashFee }
+ * Load: amount is the load sent from the holder's GCash, fee the store's charge collected in cash, gcashFee what GCash
+ * took (0 or 1). The Fee column gets what the store keeps (charge minus GCash's fee), since it counts as profit.
  */
 function recordGcash_(req) {
   var txnId = str_(req.txnId);
   if (!/^G[A-Z0-9]{8,}$/.test(txnId)) throw err_('BAD_REQUEST', 'Invalid txnId.');
   var amount = Number(req.amount), fee = Number(req.fee);
   if (!(amount > 0) || !(fee >= 0)) throw err_('BAD_REQUEST', 'Invalid amount or fee.');
-  var flows = gcashFlows(req.type, req.feePaid, amount, fee);
+  var notes = str_(req.notes), flows;
+  if (req.type === LOAD_TYPE) {
+    var gcashFee = Number(req.gcashFee) || 0;
+    if (gcashFee !== 0 && gcashFee !== 1) throw err_('BAD_REQUEST', 'GCash load fee must be 0 or 1.');
+    if (fee !== loadCharge(amount, gcashFee)) throw err_('BAD_REQUEST', 'Load charge should be ' + loadCharge(amount, gcashFee) + '.');
+    flows = { drawer: round2_(amount + fee), wallet: -round2_(amount + gcashFee) };
+    notes = ['Charge ' + fee + (gcashFee ? ', GCash fee ' + gcashFee : ''), notes].filter(String).join('. ');
+    fee = round2_(fee - gcashFee);
+  } else {
+    flows = gcashFlows(req.type, req.feePaid, amount, fee);
+  }
   var date = dateSerial_(req.date), time = timeSerial_(req.time);
 
   return withLock_(function () {
     var sh = tab_(GCASH_TAB);
     if (idExists_(sh, txnId)) return { ok: true, duplicate: true, txnId: txnId };
     var row = [date, time, txnId, req.type, amount, fee, req.feePaid, flows.drawer, flows.wallet,
-      str_(req.refNo), str_(req.customerNo), DEVICE, str_(req.notes)];
+      str_(req.refNo), str_(req.customerNo), DEVICE, notes];
     var start = appendGcash_(sh, row);
     return { ok: true, duplicate: false, txnId: txnId, drawer: flows.drawer, wallet: flows.wallet, row: start };
   });
@@ -430,6 +443,13 @@ function appendGcash_(sh, row) {
   sh.getRange(start, 10, 1, 2).setNumberFormat('@');
   sh.getRange(start, 1, 1, GCASH_COLS).setValues([row]);
   return start;
+}
+
+/** The store's charge for a load; mirrors Load.charge in the app. */
+function loadCharge(amount, gcashFee) {
+  if (amount <= 0) return 0;
+  if (amount >= 100) return 10;
+  return gcashFee >= 1 ? 5 : 7;
 }
 
 /** Cash drawer / wallet movement for a GCash transaction (mirrors the app's logic). */

@@ -182,6 +182,17 @@ test('recordGcash computes drawer and wallet', () => {
   assert.equal(inPerson.ok, true, inPerson.message);
   assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF14').slice(3, 9), ['Cash-out', 500, 5, 'Cash, on top', -495, 500]);
 
+  const loadTx = (id, amount, fee, gcashFee) => call({ action: 'recordGcash', txnId: id, date: '2026-11-28', time: '09:00:00',
+    type: 'Load', amount, fee, feePaid: 'Cash, on top', customerNo: '09171234567', gcashFee });
+  assert.equal(loadTx('GMX0ABCDEF15', 50, 5, 1).ok, true);
+  assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF15').slice(3, 13),
+    ['Load', 50, 4, 'Cash, on top', 55, -51, '', '09171234567', 'Scanner', 'Charge 5, GCash fee 1']);
+  assert.equal(loadTx('GMX0ABCDEF16', 99, 7, 0).ok, true);
+  assert.deepEqual(sheet('GCash').data.find((r) => r[2] === 'GMX0ABCDEF16').slice(5, 9), [7, 'Cash, on top', 106, -99]);
+  assert.equal(loadTx('GMX0ABCDEF17', 100, 10, 0).ok, true);
+  assert.equal(loadTx('GMX0ABCDEF18', 100, 5, 1).error, 'BAD_REQUEST');
+  assert.equal(loadTx('GMX0ABCDEF19', 20, 5, 2).error, 'BAD_REQUEST');
+
   const bad = call({ action: 'recordGcash', txnId: 'GMX0ABCDEF13', date: '2026-11-28', time: '09:00:00',
     type: 'Cash-in', amount: 100, fee: 5, feePaid: 'Deducted' });
   assert.equal(bad.error, 'BAD_REQUEST');

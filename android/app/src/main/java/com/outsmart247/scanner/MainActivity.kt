@@ -33,6 +33,7 @@ import com.outsmart247.scanner.ui.checkout.HoldScreen
 import com.outsmart247.scanner.ui.checkout.InvoiceScreen
 import com.outsmart247.scanner.ui.checkout.TerminalScreen
 import com.outsmart247.scanner.ui.gcash.GcashScreen
+import com.outsmart247.scanner.ui.gcash.LoadScreen
 import com.outsmart247.scanner.ui.gcash.SettlementScreen
 import com.outsmart247.scanner.ui.uploads.UploadsScreen
 import com.outsmart247.scanner.ui.link.LinkScreen
@@ -54,6 +55,7 @@ object Routes {
     const val PRINT = "print"
     const val PICK = "pick"
     const val GCASH = "gcash"
+    const val LOAD = "load"
     const val UPLOADS = "uploads"
     const val SETTINGS = "settings"
     const val LINK = "link?barcode={barcode}&product={product}"
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(Routes.GCASH) { SystemBars(lightIcons = true); GcashScreen(container, onBack = { nav.popBackStack() }, onSettlement = { nav.navigate(Routes.SETTLEMENT) { launchSingleTop = true } }) }
+                    composable(Routes.LOAD) { SystemBars(lightIcons = true); LoadScreen(container, onBack = { nav.popBackStack() }) }
                     composable(Routes.SETTLEMENT) { SystemBars(lightIcons = false); SettlementScreen(container, onBack = { nav.popBackStack(Routes.SETTLEMENT, inclusive = true) }) }
                     composable(Routes.UPLOADS) { SystemBars(lightIcons = false); UploadsScreen(container, onBack = { nav.popBackStack() }) }
                     composable(Routes.SETTINGS) {

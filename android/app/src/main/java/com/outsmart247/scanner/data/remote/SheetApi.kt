@@ -96,6 +96,8 @@ data class GcashRequest(
     val refNo: String = "",
     val customerNo: String = "",
     val notes: String = "",
+    /** Load only: what GCash took for sending it (0 or 1). [fee] is then the store's charge. */
+    val gcashFee: Double = 0.0,
 )
 
 @Serializable

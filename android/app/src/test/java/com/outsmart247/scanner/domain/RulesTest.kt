@@ -23,6 +23,15 @@ class RulesTest {
         cases.forEach { (amount, fee) -> assertEquals("amount $amount", fee, Gcash.suggestedFee(amount), 0.0) }
     }
 
+    @Test fun `load charge`() {
+        assertEquals(5.0, Load.charge(50.0, 1.0), 0.0)
+        assertEquals(7.0, Load.charge(50.0, 0.0), 0.0)
+        assertEquals(5.0, Load.charge(99.0, 1.0), 0.0)
+        assertEquals(7.0, Load.charge(99.0, 0.0), 0.0)
+        assertEquals(10.0, Load.charge(100.0, 0.0), 0.0)
+        assertEquals(10.0, Load.charge(500.0, 1.0), 0.0)
+    }
+
     @Test fun `gcash flows match the sheet history`() {
         assertEquals(GcashFlows(305.0, -300.0), Gcash.flows(GcashType.CASH_IN, FeePaid.CASH_ON_TOP, 300.0, 5.0))
         assertEquals(GcashFlows(-1285.0, 1300.0), Gcash.flows(GcashType.CASH_OUT, FeePaid.DEDUCTED, 1300.0, 15.0))

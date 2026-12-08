@@ -54,7 +54,7 @@ private fun describe(item: OutboxEntity): String = runCatching {
         "Link ${r.barcode} to " + listOf(r.product, r.brand, r.size).filter { it.isNotBlank() }.joinToString(", ")
     } else {
         val r = json.decodeFromString<GcashRequest>(item.payload)
-        "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"
+        if (r.type == "Load") "Load ${peso(r.amount)}, charge ${peso(r.fee)}" else "${r.type} ${peso(r.amount)}, fee ${peso(r.fee)}"
     }
 }.getOrDefault(item.id)
 
