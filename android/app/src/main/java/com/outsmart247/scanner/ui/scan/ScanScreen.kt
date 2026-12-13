@@ -47,6 +47,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
@@ -244,28 +245,63 @@ private fun HomeActions(sale: String, onNavigate: (String) -> Unit) {
         }
     }
     Surface(onClick = { cue(Cue.CLICK); onNavigate(Routes.CHECKOUT) }, color = Red, contentColor = Color.White, shape = MaterialTheme.shapes.large) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 104.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(sale, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-            Icon(Icons.Outlined.ShoppingCart, contentDescription = null, modifier = Modifier.size(42.dp))
+            Icon(Icons.Outlined.ShoppingCart, contentDescription = null, modifier = Modifier.size(34.dp))
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tile("GCash", Icons.Filled.SwapHoriz, Green, Color.White, Modifier.weight(1f)) { onNavigate(Routes.GCASH) }
-        Tile("Print", Icons.Outlined.Print, Yellow, Ink, Modifier.weight(1f)) { onNavigate(Routes.PRINT) }
-        Tile("Load", Icons.Filled.PhoneAndroid, Ink, Color.White, Modifier.weight(1f)) { onNavigate(Routes.LOAD) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 12.dp
+        // Reserve space for the widest service name, including scaled text and side padding.
+        val tileWidth = (maxWidth - gap * 2) / 3
+        val stacked = tileWidth < 12.dp + 64.dp * LocalDensity.current.fontScale
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                ServiceActions(Modifier.fillMaxWidth(), stacked = true, onNavigate = onNavigate)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                ServiceActions(Modifier.weight(1f), stacked = false, onNavigate = onNavigate)
+            }
+        }
     }
 }
 
 @Composable
-private fun Tile(label: String, icon: ImageVector, color: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun ServiceActions(modifier: Modifier, stacked: Boolean, onNavigate: (String) -> Unit) {
+    ServiceButton("GCash", Icons.Filled.SwapHoriz, Green, Color.White, modifier, stacked) { onNavigate(Routes.GCASH) }
+    ServiceButton("Print", Icons.Outlined.Print, Yellow, Ink, modifier, stacked) { onNavigate(Routes.PRINT) }
+    ServiceButton("Load", Icons.Filled.PhoneAndroid, Ink, Color.White, modifier, stacked) { onNavigate(Routes.LOAD) }
+}
+
+@Composable
+private fun ServiceButton(
+    label: String, icon: ImageVector, color: Color, content: Color,
+    modifier: Modifier, stacked: Boolean, onClick: () -> Unit,
+) {
     val cue = LocalFeedback.current
-    Surface(onClick = { cue(Cue.CLICK); onClick() }, modifier = modifier, color = color, contentColor = content, shape = MaterialTheme.shapes.large) {
-        Column(
-            Modifier.heightIn(min = 116.dp).padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp))
-            Text(label, style = MaterialTheme.typography.titleLarge)
+    Surface(
+        onClick = { cue(Cue.CLICK); onClick() }, modifier = modifier,
+        color = color, contentColor = content, shape = MaterialTheme.shapes.medium,
+    ) {
+        if (stacked) {
+            Row(
+                Modifier.heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(icon, contentDescription = null)
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            Column(
+                Modifier.heightIn(min = 92.dp).padding(horizontal = 6.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
